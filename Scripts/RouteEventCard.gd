@@ -11,7 +11,33 @@ var event_name: String
 var event_icon: Texture2D
 var dragging: bool = false
 
+var kind: String = "travel"
+var playback_current: bool = false
+var simulation_error: bool = false
+
+func update_style() -> void:
+	var fill: Color = Color("123d47") if kind == "switch" else BathysUiStyle.CARD
+	var border: Color = BathysUiStyle.AQUA if playback_current else BathysUiStyle.EDGE
+	if simulation_error:
+		fill = Color("44323a")
+		border = Color("ffbd6e")
+	var style: StyleBoxFlat = BathysUiStyle.box(fill, border, 10, 7)
+	if playback_current or simulation_error:
+		style.set_border_width_all(2)
+	add_theme_stylebox_override("panel", style)
+
+func set_playback_current(value: bool) -> void:
+	if playback_current != value:
+		playback_current = value
+		update_style()
+
+func set_simulation_error(value: bool) -> void:
+	if simulation_error != value:
+		simulation_error = value
+		update_style()
+
 func _ready() -> void:
+	update_style()
 	focus_mode = Control.FOCUS_ALL
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape = Control.CURSOR_DRAG

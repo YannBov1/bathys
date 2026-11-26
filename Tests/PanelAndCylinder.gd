@@ -16,7 +16,7 @@ func run() -> void:
 	app.on_poi_clicked(app.site.pois[1])
 	app.add_inspected_waypoint()
 	await settle(app)
-	check(app.plan["waypoints"].size() == 1 and app.map_notice.visible and not app.right_panel.visible, "adding a waypoint confirms the action with Route still collapsed")
+	check(app.plan["waypoints"].size() == 1 and not app.map_notice.visible and not app.right_panel.visible, "adding a waypoint keeps Route collapsed without a confirmation popup")
 	check(startup_map.is_equal_approx(app.view_container.get_global_rect()), "waypoint confirmation leaves map bounds unchanged")
 	app.undo()
 	await settle(app)

@@ -65,6 +65,30 @@ func run() -> void:
 	app.refresh_all()
 	app.request_simulation()
 	await settle(app)
+	var departure: BathysRouteEventCard = app.route_list.get_node("Route_0")
+	var hold: BathysRouteEventCard = app.route_list.get_node("Route_1")
+	var gas_switch: BathysRouteEventCard = app.route_list.get_node("Route_2")
+	var arrival: BathysRouteEventCard = app.route_list.get_node("Route_3")
+	var hold_start: float = app.legs[0]["durationS"]
+	var switch_time: float = hold_start + app.legs[1]["durationS"]
+	check(departure.playback_current and not hold.playback_current, "playback starts by outlining only the first event")
+	for card: BathysRouteEventCard in [departure, hold, gas_switch, arrival]:
+		check(card.has_theme_stylebox_override("panel"), "successful simulation preserves each card's panel style")
+	var hold_fill: Color = hold.get_theme_stylebox("panel").bg_color
+	app.seek(hold_start + 10)
+	check(not departure.playback_current and hold.playback_current and hold.get_theme_stylebox("panel").bg_color == hold_fill, "scrubbing into a hold moves the outline without recoloring its background")
+	app.seek(snappedf(switch_time, 0.01))
+	check(gas_switch.playback_current and not hold.playback_current, "scrubbing to the switch instant outlines that card")
+	app.seek(switch_time + 1)
+	check(arrival.playback_current and not gas_switch.playback_current, "the following waypoint takes over after the switch")
+	app.seek(0)
+	check(departure.playback_current and not arrival.playback_current, "scrubbing backward clears the old outline")
+	check(app.route_drop_slots[1].size.y <= 11, "the desktop insertion gap stays compact")
+	if "--visual" in OS.get_cmdline_user_args():
+		app.seek(hold_start + 10)
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://Screenshots/route-current-card.png")
+	app.seek(0)
 	var original: Array = ids(app)
 	var history_size: int = app.undo_stack.size()
 	var surface: Control = app.route_list.get_node("Route_0")
@@ -164,6 +188,32 @@ func run() -> void:
 	check(scroll.scroll_vertical > 0, "long routes scroll automatically near the edge")
 	await move_drag(app.map.get_global_rect().get_center())
 	await release_drag(app.map.get_global_rect().get_center())
+	app.request_simulation()
+	await settle(app)
+	scroll.scroll_vertical = 0
+	await layout()
+	var last_card: Control = app.route_list.get_child(app.route_list.get_child_count() - 2)
+	var end_time: float = app.scrubber.max_value
+	check(last_card is BathysRouteEventCard and not scroll.get_global_rect().encloses(last_card.get_global_rect()), "last card starts outside the route viewport")
+	app.seek(end_time - 6)
+	app.toggle_play()
+	await layout()
+	app.show_frame(end_time - 1)
+	await layout()
+	check(app.playback_route_card == last_card and scroll.get_global_rect().encloses(last_card.get_global_rect()), "playback reveals the current event as it reaches the end of a long route")
+	app.toggle_play()
+	var visible_scroll: int = scroll.scroll_vertical
+	app.seek(end_time - 1)
+	await layout()
+	check(scroll.scroll_vertical == visible_scroll, "scrubbing to an already visible card keeps the scroll position")
+	app.seek(0.0)
+	await layout()
+	check(scroll.get_global_rect().encloses(app.playback_route_card.get_global_rect()), "scrubbing backward reveals the first card")
+	app.toggle_side_panel(false)
+	var hidden_scroll: int = scroll.scroll_vertical
+	app.seek(end_time - 1)
+	await layout()
+	check(not app.right_panel.visible and scroll.scroll_vertical == hidden_scroll, "scrubbing leaves the collapsed Route panel alone")
 	print("DRAG_CHECKS failures=", failures)
 	app.queue_free()
 	await process_frame

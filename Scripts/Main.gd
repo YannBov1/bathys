@@ -118,6 +118,7 @@ var center_panel: PanelContainer
 var left_panel: PanelContainer
 var right_panel: PanelContainer
 var selected_event: int = -1
+var playback_route_card: BathysRouteEventCard
 var inspection_location: Dictionary = {}
 var inspection_interpolated: bool = false
 var site: BathysSite
@@ -466,6 +467,9 @@ func build_ui() -> void:
 	right.add_child(tabs)
 	route_list = scroll_column(tabs, "ROUTE")
 	bind_route_drop_target(route_list)
+	route_list.visibility_changed.connect(func() -> void:
+		if playing and route_list.is_visible_in_tree():
+			reveal_playback_route_card.call_deferred())
 	site_list = scroll_column(tabs, "SITE")
 	tissue_list = scroll_column(tabs, "TISSUES")
 	bottom_divider = create_physiology_divider()
@@ -749,6 +753,7 @@ func refresh_route() -> void:
 	if not route_drag_id.is_empty():
 		route_refresh_pending = true
 		return
+	playback_route_card = null
 	route_drop_slots.clear()
 	route_list.add_theme_constant_override("separation", 0)
 	clear_children(route_list)
@@ -773,9 +778,8 @@ func refresh_route() -> void:
 		var waypoint: Dictionary = route[index] as Dictionary
 		var kind: String = str(waypoint.get("kind", "travel"))
 		var card := BathysRouteEventCard.new()
-		card.add_theme_stylebox_override("panel", BathysUiStyle.box(Color("123d47") if kind == "switch" else BathysUiStyle.CARD, BathysUiStyle.EDGE, 10, 7))
-		if index == selected_event:
-			card.add_theme_stylebox_override("panel", BathysUiStyle.box(Color("44323a"), AMBER))
+		card.kind = kind
+		card.simulation_error = index == selected_event
 		card.name = "Route_" + str(index)
 		bind_route_drop_target(card)
 		route_list.add_child(card)
@@ -1104,6 +1108,7 @@ func show_frame(time_s: float) -> void:
 	if frames.is_empty():
 		return
 	playback_time = clampf(time_s, 0.0, float(frames[-1]["timeS"]))
+	update_playback_route_card()
 	var index: int = BathysSimulation.frame_index_at(frames, playback_time)
 	scrubber.set_value_no_signal(playback_time)
 	var frame: Dictionary = frames[index]
@@ -1127,8 +1132,70 @@ func show_frame(time_s: float) -> void:
 	refresh_tissues()
 	refresh_vitals()
 
+func playback_event_index(time: float) -> int:
+	var boundary: float = 0.0
+	var switch_at_boundary: int = -1
+	for index: int in legs.size():
+		var duration: float = float(legs[index]["durationS"])
+		if duration == 0.0:
+			# Gas switches have no duration. Show the last switch at that
+			# instant, including when the slider snaps to its nearest tick.
+			if absf(time - boundary) <= 0.005:
+				switch_at_boundary = index
+			continue
+		if switch_at_boundary >= 0:
+			return switch_at_boundary
+		boundary += duration
+		if time < boundary - 0.005:
+			return index
+	return switch_at_boundary if switch_at_boundary >= 0 else legs.size() - 1
+
+func set_playback_route_card(card: BathysRouteEventCard) -> void:
+	if playback_route_card == card:
+		return
+	if is_instance_valid(playback_route_card):
+		playback_route_card.set_playback_current(false)
+	playback_route_card = card
+	if card != null:
+		card.set_playback_current(true)
+		if playing:
+			reveal_playback_route_card.call_deferred()
+
+func update_playback_route_card() -> void:
+	if simulation_busy or sim_debounce >= 0 or legs.is_empty():
+		return
+	var index: int = playback_event_index(playback_time)
+	set_playback_route_card(route_list.get_node_or_null("Route_" + str(index)) as BathysRouteEventCard)
+
+func reveal_playback_route_card() -> void:
+	if not is_instance_valid(playback_route_card) or not playback_route_card.is_visible_in_tree() or not route_drag_id.is_empty():
+		return
+	var scroll := route_list.get_parent() as ScrollContainer
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	if focused is LineEdit and focused.editable and route_list.is_ancestor_of(focused):
+		return
+	var viewport: Rect2 = scroll.get_global_rect()
+	var card: Rect2 = playback_route_card.get_global_rect()
+	# Leave fully visible cards in place. Align oversized editors to the top.
+	if viewport.encloses(card):
+		return
+	if card.size.y > viewport.size.y or card.position.y < viewport.position.y:
+		scroll.scroll_vertical += floori(card.position.y - viewport.position.y)
+	elif card.end.y > viewport.end.y:
+		scroll.scroll_vertical += ceili(card.end.y - viewport.end.y)
+
+func clear_route_simulation_highlights() -> void:
+	set_playback_route_card(null)
+	if selected_event >= 0:
+		var card := route_list.get_node_or_null("Route_" + str(selected_event)) as BathysRouteEventCard
+		if card != null:
+			card.set_simulation_error(false)
+		selected_event = -1
+
 func seek(value: float) -> void:
 	show_frame(value)
+	if not simulation_busy and sim_debounce < 0:
+		reveal_playback_route_card.call_deferred()
 
 func toggle_play() -> void:
 	if frames.is_empty():
@@ -1136,6 +1203,8 @@ func toggle_play() -> void:
 	if playback_time >= float(frames[-1]["timeS"]):
 		seek(0.0)
 	playing = not playing
+	if playing:
+		reveal_playback_route_card.call_deferred()
 	play_button.text = "PAUSE" if playing else "PLAY"
 	play_button.icon = load("res://Assets/Icons/pause.svg" if playing else "res://Assets/Icons/play.svg")
 
@@ -1143,6 +1212,7 @@ func request_simulation() -> void:
 	simulation_revision += 1
 	var revision: int = simulation_revision
 	simulation_busy = true
+	clear_route_simulation_highlights()
 	# Cross a render frame so route changes appear before calculation.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1158,7 +1228,7 @@ func recompute(cooperative: bool = false, revision: int = -1) -> void:
 	playing = false
 	play_button.text = "PLAY"
 	play_button.icon = load("res://Assets/Icons/play.svg")
-	selected_event = -1
+	clear_route_simulation_highlights()
 	if not (plan["waypoints"] as Array).any(func(item: Variant) -> bool: return (item as Dictionary).get("kind", "travel") != "switch"):
 		feedback_label.visible = false
 		set_playback_available(false)
@@ -1232,9 +1302,6 @@ func recompute(cooperative: bool = false, revision: int = -1) -> void:
 		chart.legs = legs
 		chart.queue_redraw()
 	update_route_summaries()
-	for card: Node in route_list.get_children():
-		if card is PanelContainer:
-			(card as PanelContainer).remove_theme_stylebox_override("panel")
 	tissue_scale_bar = compute_tissue_scale()
 	scrubber.max_value = float(result["durationS"])
 	playback_time = minf(playback_time, float(result["durationS"]))
@@ -1481,6 +1548,7 @@ func commit_inline(target: Dictionary, key: String, value: Variant) -> void:
 	play_button.text = "PLAY"
 	play_button.icon = load("res://Assets/Icons/play.svg")
 	sim_debounce = 0.35
+	clear_route_simulation_highlights()
 	update_saved_state()
 	status_label.text = "Updating simulation…"
 	update_tank_readouts()
@@ -1649,6 +1717,8 @@ func adapt_layout() -> void:
 		return
 	if phone_form_sizes != (get_viewport_rect().size.x < 760):
 		update_form_sizes()
+	for slot: BathysRouteDropSlot in route_drop_slots:
+		(slot.get_child(0) as Button).custom_minimum_size = Vector2(80, 22) if phone_form_sizes else Vector2(52, 10)
 	var narrow: bool = get_viewport_rect().size.x < 1100
 	content_box.vertical = narrow
 	var ordered: Array = [center_panel, left_divider_slot, left_panel, right_divider_slot, right_panel] if narrow else [left_panel, left_divider_slot, center_panel, right_divider_slot, right_panel]
@@ -1776,16 +1846,15 @@ func add_insertion_slot(index: int) -> void:
 	route_drop_slots.append(slot)
 	bind_route_drop_target(slot)
 	slot.name = "Insertion_" + str(index)
-	slot.custom_minimum_size.y = 12
 	route_list.add_child(slot)
 	var button := Button.new()
-	button.text = "+"
+	button.accessibility_name = tr("Insert a hold or gas switch here")
 	button.pressed.connect(func() -> void: insertion_menu(index))
 	button.tooltip_text = "Insert a hold or gas switch here"
 	button.add_theme_font_size_override("font_size", 12)
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		button.add_theme_stylebox_override(state, BathysUiStyle.box(Color(0, 0, 0, 0), AQUA if state != "normal" else Color(0, 0, 0, 0), 3, 0))
-	button.custom_minimum_size = Vector2(32, 12)
+	button.custom_minimum_size = Vector2(80, 22) if phone_form_sizes else Vector2(52, 10)
 	slot.add_child(button)
 	bind_route_drop_target(button)
 
@@ -1841,8 +1910,6 @@ func add_inspected_waypoint() -> void:
 	(plan["waypoints"] as Array).append(waypoint)
 	dismiss_inspection()
 	changed(true)
-	if not right_panel.visible:
-		show_map_notice("Waypoint added · open Route to edit it")
 
 func new_plan() -> void:
 	snapshot()
@@ -2582,6 +2649,7 @@ func finish_route_drag() -> void:
 	if route_refresh_pending:
 		route_refresh_pending = false
 		refresh_route()
+		update_playback_route_card()
 
 func bind_route_card_drop_targets(card: BathysRouteEventCard) -> void:
 	for child: Node in card.find_children("*", "Control", true, false):
