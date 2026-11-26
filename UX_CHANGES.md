@@ -311,3 +311,13 @@ Verification: dedicated panel/cylinder interaction checks cover first-simulation
 - Added separate axial mass/buoyancy centres and torque about an illustrative neck support. A weak elastic restoring moment gives finite angles instead of having almost every example hang vertically. The model explicitly labels its rigging as schematic; the information toggle and [model notes](Data/CylinderBuoyancy.md) give all assumed centres, lengths, support location, stiffness and omitted equipment. These angles are not calibrated sidemount predictions. The dive scenario and gas-at-depth experiment stay separate.
 
 Verification: `Tests/CylinderTrim.gd` checks moment balance, four distinct attitudes, continuous gas consumption, negative-total-lift/base-up behaviour, direct scene and chart interaction, mouse/touch/keyboard release, English/French narrow layouts and unchanged dive data. Native rendered captures cover all four presets and the intermediate aluminium state.
+
+
+## Water caustics, visible colour paths and Bühlmann mixtures
+
+- Added Water caustics under Physics of diving, with draggable ripple height/spacing, sunlight and receiving depth. Refraction through a two-dimensional wave surface drives the linked floor-light pattern. Icon buttons pause waves and compare a flat surface. Scene controls support mouse, touch and keyboard without adding slider panels. Model details and sources stay behind the information icon.
+- Added fish-colour swatches to the colour scene. Animated ray colours integrate the existing spectra and selected object reflectance; the returning signal fades with water distance. Absorption terminations, scattering branches and independent veiling light distinguish the mechanisms. These paths remain schematic and preserve the original image-model preview. Stabilized narrow-screen preview layout with bounded swatch rows and reserved scrolling space.
+- Added the shared segmented O₂/N₂/He tank to both Bühlmann stages. Separate nitrogen/helium exchange drives stacked bars, total-pressure curves and pressure-weighted GF ceilings. Surface-air equilibrium remains the initial condition; the chosen gas applies to the whole experiment. Mixture changes and profile scrubbing preserve the existing separation from dive data.
+- Added French text, updated navigation checks for twenty-two lessons and documented [model assumptions and controls](Data/LightLessons.md).
+
+Verification: new LightAndMix physics/interaction checks, desktop/French phone renders and existing numerical, optical, decompression, playback, lesson and navigation suites. Repeated topic switching checks include returning to the colour comparison after cycling through every lesson.

@@ -9,6 +9,8 @@ var wait_minutes: float = 0.0
 var gf_low: float = 30.0
 var gf_high: float = 85.0
 var selected: int = 0
+var oxygen_percent: float = 21
+var helium_percent: float = 0
 var cursor_minutes: float = 30
 var playing: bool = false
 var definition_signature: String = ""
@@ -94,6 +96,10 @@ func _ready() -> void:
 		gf_high = value
 		gf_low = minf(gf_low, value)
 		refresh())
+	add_slider(controls, "oxygen", "Oxygen", 0, 100, 0.1, func(value: float) -> void:
+		oxygen_percent = minf(value, 100 - helium_percent); refresh())
+	add_slider(controls, "helium", "Helium", 0, 100, 0.1, func(value: float) -> void:
+		helium_percent = minf(value, 100 - oxygen_percent); refresh())
 	readouts = GridContainer.new()
 	add_child(readouts)
 	for i: int in 4:
@@ -191,23 +197,26 @@ func adapt() -> void:
 	readouts.columns = 1 if size.x < 450 else (4 if ascent else 3)
 	diagram.adapt()
 
+func gas() -> Dictionary:
+	return BathysLearningModels.lesson_gas(oxygen_percent, helium_percent)
+
 func refresh() -> void:
-	var signature: String = str([exposure_depth, exposure_minutes, preview_depth, wait_minutes, ascent])
+	var signature: String = str([exposure_depth, exposure_minutes, preview_depth, wait_minutes, ascent, oxygen_percent, helium_percent])
 	if signature != definition_signature:
 		definition_signature = signature
 		cursor_minutes = total_minutes()
 		playing = false
 	state = BathysBuhlmannLessonModel.at_time(exposure_depth, exposure_minutes, preview_depth,
-		wait_minutes, gf_low / 100, gf_high / 100, ascent, cursor_minutes)
+		wait_minutes, gf_low / 100, gf_high / 100, ascent, cursor_minutes, gas())
 	var waiting: bool = state["ascent_phase"]
 	var model: BathysTissue = state["model"]
 	for key: String in inputs:
 		var value: float = {"exposure_depth": exposure_depth, "exposure_time": exposure_minutes,
-			"preview_depth": preview_depth, "wait": wait_minutes, "low": gf_low, "high": gf_high}[key]
+			"preview_depth": preview_depth, "wait": wait_minutes, "low": gf_low, "high": gf_high, "oxygen": oxygen_percent, "helium": helium_percent}[key]
 		(inputs[key] as HSlider).set_value_no_signal(value)
 		(values[key] as Label).text = "%.0f%%" % value if key in ["low", "high"] else ("%.1f m" % value if key in ["exposure_depth", "preview_depth"] else "%.1f min" % value)
 	for i: int in 16:
-		compartment_picker.set_item_text(i, tr("%d · N₂ t½ %.1f min") % [i + 1, BathysTissue.N_HALF[i]])
+		compartment_picker.set_item_text(i, tr("%d · N₂ t½ %.1f min") % [i + 1, BathysTissue.N_HALF[i]] if helium_percent == 0 else tr("%d · N₂ %.1f / He %.1f min") % [i + 1, BathysTissue.N_HALF[i], BathysTissue.H_HALF[i]])
 	compartment_picker.select(selected)
 	profile.exposure_depth = exposure_depth
 	profile.exposure_minutes = exposure_minutes
@@ -226,16 +235,18 @@ func refresh() -> void:
 	diagram.high = gf_high / 100
 	diagram.ascent = waiting
 	diagram.queue_redraw()
+	readout_values[0].add_theme_font_size_override("font_size", 20)
 	readout_values[2].add_theme_font_size_override("font_size", 20)
 	readouts.get_child(3).visible = waiting
 	if not waiting:
 		summary_label.text = "Air exposure · all compartments start at surface equilibrium. Select fast and slow compartments to compare."
-		readout_titles[0].text = "Selected N₂ half-time"
-		readout_titles[1].text = "Selected tissue N₂"
-		readout_titles[2].text = "Gap to equilibrium closed"
-		readout_values[0].text = "%.1f min" % BathysTissue.N_HALF[selected]
-		readout_values[1].text = "%.3f bar" % model.n2[selected]
-		readout_values[2].text = "%.1f%%" % ((1 - pow(0.5, float(state["exposure_elapsed"]) / BathysTissue.N_HALF[selected])) * 100) if exposure_depth > 0 else "—"
+		readout_titles[0].text = "Selected N₂ / He half-times" if helium_percent > 0 else "Selected N₂ half-time"
+		readout_titles[1].text = "Selected tissue N₂ + He" if helium_percent > 0 else "Selected tissue N₂"
+		readout_titles[2].text = "N₂ gap to equilibrium closed"
+		readout_values[0].text = "%.1f min" % BathysTissue.N_HALF[selected] if helium_percent == 0 else tr("N₂ %.1f / He %.1f min") % [BathysTissue.N_HALF[selected], BathysTissue.H_HALF[selected]]
+		readout_values[0].add_theme_font_size_override("font_size", 15 if helium_percent > 0 else 20)
+		readout_values[1].text = "%.3f bar" % (model.n2[selected] + model.he[selected])
+		readout_values[2].text = "%.1f%%" % ((1 - pow(0.5, float(state["exposure_elapsed"]) / BathysTissue.N_HALF[selected])) * 100) if absf(float(state["inspired_n2"]) - 0.9373 * 0.79) > 1e-8 else "—"
 		formula.text = "One half-time: 50%\n\ntwo: 75%\n\nthree: 87.5% of the pressure gap"
 		status_label.text = "Fast compartments respond quickly; slow ones keep loading for much longer. Half-time describes closing half the remaining pressure gap, not reaching full saturation."
 		explanation.text = "These are 16 mathematical compartments, not 16 organs. The amber line is inspired nitrogen pressure; each bar follows its own half-time. Next, explore ascent with this same gas loading."
@@ -243,14 +254,22 @@ func refresh() -> void:
 	else:
 		summary_label.text = tr("Loaded at %.1f m for %.1f min · frozen GF Low anchor: %.1f m") % [exposure_depth, exposure_minutes, state["anchor_m"]]
 		readout_titles[0].text = "Applied gradient factor"
-		readout_titles[1].text = "Selected tissue N₂"
+		readout_titles[1].text = "Selected tissue N₂ + He" if helium_percent > 0 else "Selected tissue N₂"
 		readout_titles[2].text = "Snapshot ceiling"
 		readout_titles[3].text = "Ceiling controller"
 		readout_values[0].text = "%.1f%%" % (float(state["gf"]) * 100)
-		readout_values[1].text = "%.3f bar" % model.n2[selected]
+		readout_values[1].text = "%.3f bar" % (model.n2[selected] + model.he[selected])
 		readout_values[2].text = "%.1f m" % float(state["ceiling_m"])
 		readout_values[3].text = tr("C%d") % int(state["controller"]) if int(state["controller"]) > 0 else "—"
 		formula.text = "GF limit = ambient + GF × (M-value − ambient)"
 		status_label.text = "Preview is shallower than the model ceiling: at least one compartment exceeds its GF limit." if preview_depth + 1e-8 < float(state["ceiling_m"]) else "Preview meets the snapshot GF limits. Waiting changes gas loading and can change the controlling compartment."
 		explanation.text = "The M-value is a compartment’s baseline pressure limit at a given ambient pressure. GF scales the gap above ambient, not tissue gas or the probability of decompression sickness. GF Low applies at the deeper anchor; GF High at the surface. Waiting can unload fast compartments while slow ones still load."
 		assumptions.text = "Pressure-step experiment, not an ascent schedule. The anchor is the initial GF Low ceiling rounded up to 3 m, with tissues frozen; it stays fixed while you preview depth and wait on air. GF interpolates from that anchor to the surface. M-values and GF limits are model boundaries, not guarantees against decompression sickness."
+
+	if not is_equal_approx(oxygen_percent, 21) or not is_zero_approx(helium_percent):
+		summary_label.text = tr("O₂ %.0f%% · N₂ %.0f%% · He %.0f%% · starts on surface air") % [oxygen_percent, 100 - oxygen_percent - helium_percent, helium_percent]
+		if not waiting:
+			formula.text = "PN₂(t) = PI,N₂ + (P₀,N₂ − PI,N₂) exp(−ln 2 × t / t½,N₂)\n\nPHe(t) = PI,He + (P₀,He − PI,He) exp(−ln 2 × t / t½,He)"
+			status_label.text = "Nitrogen and helium exchange at different rates. The stacked tissue bars add their partial pressures; oxygen is not counted as inert gas in this model."
+			explanation.text = "All compartments begin equilibrated with surface air: nitrogen is already present, helium starts at zero. The chosen mixture is breathed throughout the exposure and preview wait. A different mix can load helium while nitrogen is unloading."
+		assumptions.text = "Uses the app’s nitrogen and helium half-times and pressure-weighted a/b coefficients. Initial equilibrium: surface air at 1 bar, water vapour 0.0627 bar. The selected gas applies to both profile stages; no gas switch or travel-time exchange is added. GF limits apply to total tissue N₂ + He. Depth uses +1 bar/10 m. GF Low uses the initial ceiling rounded up to 3 m as a frozen anchor, not an ascent schedule. No oxygen toxicity or mixture suitability is assessed here; this is a separate teaching experiment."

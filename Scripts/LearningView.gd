@@ -3,9 +3,10 @@ extends MarginContainer
 
 const BOYLE_SOURCE := "https://www.grc.nasa.gov/www/BGH/boyle.html"
 const SNELL_SOURCE := "https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection"
-const TOPICS := [["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"]]
-const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann"]]]
+const TOPICS := [["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"]]
+const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann"]]]
 const SOURCES := {
+	"caustics": "https://graphics.stanford.edu/~renng/class/cs348b/",
 	"viscosity": "https://www.grc.nasa.gov/WWW/winddocs/user/keywords/viscosity.html",
 	"flow": "https://openstax.org/books/university-physics-volume-1/pages/14-7-viscosity-and-turbulence",
 	"heat_transfer": "https://openstax.org/books/university-physics-volume-2/pages/1-6-mechanisms-of-heat-transfer",
@@ -53,6 +54,7 @@ var optics_view: BathysOpticsLesson
 var buoyancy_view: BathysBuoyancyLesson
 var breathing_view: BathysBreathingLessons
 var buhlmann_view: BathysBuhlmannLesson
+var caustics_view: BathysCausticsLesson
 var standard_sections: Array[Control] = []
 var lesson: String = "boyle"
 var depth_m: float = 10.0
@@ -135,6 +137,7 @@ func _ready() -> void:
 	lesson_scroll = ScrollContainer.new()
 	lesson_scroll.name = "LessonContentScroll"
 	lesson_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	lesson_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	lesson_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lesson_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(lesson_scroll)
@@ -147,6 +150,9 @@ func _ready() -> void:
 	body.add_child(title_label)
 	intro_label = BathysUiStyle.wrapped("", 14, BathysUiStyle.TEXT)
 	body.add_child(intro_label)
+	caustics_view = BathysCausticsLesson.new()
+	caustics_view.hide()
+	body.add_child(caustics_view)
 	buhlmann_view = BathysBuhlmannLesson.new()
 	buhlmann_view.hide()
 	body.add_child(buhlmann_view)
@@ -365,6 +371,7 @@ func adapt_layout() -> void:
 	exchange_view.adapt()
 	mask_view.adapt()
 	transport_view.adapt()
+	caustics_view.diagram.adapt()
 
 func select_lesson(key: String) -> void:
 	if key not in SOURCES:
@@ -373,6 +380,7 @@ func select_lesson(key: String) -> void:
 	source_button.visible = lesson != "colour"
 	lesson_scroll.set_deferred("scroll_vertical", 0)
 	transport_view.visible = lesson in BathysTransportLessons.KINDS
+	caustics_view.visible = lesson == "caustics"
 	buhlmann_view.visible = lesson == "buhlmann"
 	buoyancy_view.visible = lesson == "buoyancy"
 	optics_view.visible = lesson == "colour"
@@ -380,13 +388,13 @@ func select_lesson(key: String) -> void:
 	exchange_view.visible = lesson == "fick"
 	breathing_view.visible = lesson in ["oxygen", "narcosis", "gas_density"]
 	for section: Control in standard_sections:
-		section.visible = lesson not in BathysTransportLessons.KINDS and lesson not in ["buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]
+		section.visible = lesson not in BathysTransportLessons.KINDS and lesson not in ["caustics", "buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]
 	sync_snell_sections()
 	for index: int in TOPICS.size():
 		if str(TOPICS[index][0]) == lesson: topic_picker.select(topic_picker.get_item_index(index))
 	for topic: String in topic_buttons:
 		(topic_buttons[topic] as Button).set_pressed_no_signal(topic == lesson)
-	if lesson in BathysTransportLessons.KINDS or lesson in ["buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]:
+	if lesson in BathysTransportLessons.KINDS or lesson in ["caustics", "buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]:
 		if lesson in BathysTransportLessons.KINDS: transport_view.activate(lesson)
 		if lesson in ["oxygen", "narcosis", "gas_density"]: breathing_view.set_lesson(lesson)
 		if lesson == "colour": optics_view.activate()
@@ -426,6 +434,10 @@ func sync_snell_sections() -> void:
 		for section: Control in standard_sections: section.visible = not snell_mask
 
 func update_values() -> void:
+	if lesson == "caustics":
+		title_label.text = "Water caustics"
+		intro_label.text = "Follow sunlight through ripples. Change the surface and depth, then watch light collect into moving bright patches."
+		return
 	if lesson in BathysTransportLessons.KINDS:
 		title_label.text = BathysTransportLessons.TITLES[lesson]
 		intro_label.text = BathysTransportLessons.INTROS[lesson]

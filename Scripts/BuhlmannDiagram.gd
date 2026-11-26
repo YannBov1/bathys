@@ -76,9 +76,9 @@ func draw_compartments() -> void:
 	words(area.position + Vector2(16, 44), "Select a bar to inspect its half-time", MUTED, 11)
 	var scale: float = maxf(1, float(state["inspired"]))
 	for i: int in 16:
-		scale = maxf(scale, model.n2[i])
+		scale = maxf(scale, model.n2[i] + model.he[i])
 		if ascent:
-			scale = maxf(scale, BathysTissue.allowed_inert(i, model.n2[i], 0, model.ambient_bar, state["gf"]))
+			scale = maxf(scale, BathysTissue.allowed_inert(i, model.n2[i], model.he[i], model.ambient_bar, state["gf"]))
 	scale = ceilf((scale + 0.15) * 2) / 2
 	for i: int in 3:
 		var y: float = plot.end.y - plot.size.y * i / 2.0
@@ -90,10 +90,12 @@ func draw_compartments() -> void:
 		var x: float = plot.position.x + step * i + 2
 		var width: float = maxf(3, step - 4)
 		var color: Color = AQUA
-		var limit: float = BathysTissue.allowed_inert(i, model.n2[i], 0, model.ambient_bar, state["gf"])
-		if ascent and model.n2[i] > limit + 1e-8: color = RED
-		var height: float = plot.size.y * model.n2[i] / scale
+		var limit: float = BathysTissue.allowed_inert(i, model.n2[i], model.he[i], model.ambient_bar, state["gf"])
+		if ascent and model.n2[i] + model.he[i] > limit + 1e-8: color = RED
+		var height: float = plot.size.y * (model.n2[i] + model.he[i]) / scale
 		draw_rect(Rect2(x, plot.end.y - height, width, height), color * Color(1, 1, 1, 0.65))
+		var helium_height: float = plot.size.y * model.he[i] / scale
+		if helium_height > 0: draw_rect(Rect2(x, plot.end.y - height, width, helium_height), VIOLET)
 		if i == selected:
 			draw_rect(Rect2(x - 1, plot.position.y - 2, width + 2, plot.size.y + 4), AQUA, false, 1.5)
 		if ascent:
@@ -104,7 +106,7 @@ func draw_compartments() -> void:
 	if not ascent:
 		var inspired_y: float = plot.end.y - plot.size.y * float(state["inspired"]) / scale
 		draw_dashed_line(Vector2(plot.position.x, inspired_y), Vector2(plot.end.x, inspired_y), AMBER, 1.5, 4)
-		words(Vector2(plot.position.x, plot.end.y + 38), "Fast → slow · N₂ pressure in bar", MUTED, 11)
+		words(Vector2(plot.position.x, plot.end.y + 38), "Aqua N₂ · violet He · total pressure in bar" if float(state["gas"]["he"]) > 0 else "Fast → slow · N₂ pressure in bar", MUTED, 11)
 	else:
 		words(Vector2(plot.position.x, plot.end.y + 42), "Amber ticks: GF limits · dot: ceiling controller", AMBER, 10)
 
@@ -124,34 +126,36 @@ func draw_loading() -> void:
 	var plot: Rect2 = curve_rect()
 	var half_time: float = BathysTissue.N_HALF[selected]
 	words(area.position + Vector2(16, 25), "Selected compartment: loading curve", INK, 12)
-	words(area.position + Vector2(16, 44), tr("N₂ half-time: %.1f min") % half_time, AQUA, 12)
+	words(area.position + Vector2(16, 44), tr("N₂ half-time: %.1f min") % half_time if float(state["gas"]["he"]) == 0 else tr("N₂ %.1f / He %.1f min") % [half_time, BathysTissue.H_HALF[selected]], AQUA, 12)
 	var target: float = float(state["inspired"])
+	var target_n: float = float(state["inspired_n2"])
+	var target_h: float = float(state["inspired_he"])
 	var initial: float = (1.0 - BathysPhysics.WATER_VAPOUR_BAR) * 0.79
-	var scale: float = maxf(1, target + 0.2)
+	var scale: float = maxf(1, maxf(initial, target) + 0.2)
 	axes(plot, 120, scale)
 	var target_y: float = plot.end.y - plot.size.y * target / scale
 	draw_dashed_line(Vector2(plot.position.x, target_y), Vector2(plot.end.x, target_y), AMBER, 1.5, 4)
 	var points := PackedVector2Array()
 	for i: int in 121:
-		var value: float = target + (initial - target) * pow(0.5, i / half_time)
+		var value: float = target_n + (initial - target_n) * pow(0.5, i / half_time) + target_h * (1 - pow(0.5, i / BathysTissue.H_HALF[selected]))
 		points.append(Vector2(plot.position.x + plot.size.x * i / 120, plot.end.y - plot.size.y * value / scale))
 	draw_polyline(points, AQUA, 2.5, true)
-	var value: float = (state["model"] as BathysTissue).n2[selected]
+	var value: float = (state["model"] as BathysTissue).n2[selected] + (state["model"] as BathysTissue).he[selected]
 	draw_circle(Vector2(plot.position.x + plot.size.x * exposure_minutes / 120, plot.end.y - plot.size.y * value / scale), 5, AQUA)
-	if half_time <= 120:
+	if half_time <= 120 and float(state["gas"]["he"]) == 0:
 		var x: float = plot.position.x + plot.size.x * half_time / 120
 		draw_dashed_line(Vector2(x, plot.position.y), Vector2(x, plot.end.y), MUTED, 1, 4)
 		words(Vector2(x + 4, plot.end.y - 5), "t½", MUTED, 11)
 	words(Vector2(plot.position.x, plot.end.y + 37), "Time at depth · min", MUTED, 11)
-	words(Vector2(plot.position.x, plot.end.y + 55), "Dashed amber: inspired N₂ target", AMBER, 11)
+	words(Vector2(plot.position.x, plot.end.y + 55), "Dashed amber: inspired N₂ + He" if target_h > 0 else "Dashed amber: inspired N₂ target", AMBER, 11)
 
 func draw_gradient() -> void:
 	var area: Rect2 = section(1)
 	var plot: Rect2 = curve_rect()
 	var model: BathysTissue = state["model"]
-	words(area.position + Vector2(16, 25), "Tissue N₂ / ambient pressure", INK, 12)
-	words(area.position + Vector2(16, 44), tr("Compartment %d · t½ %.1f min") % [selected + 1, BathysTissue.N_HALF[selected]], AQUA, 11)
-	var maximum: float = ceilf(BathysTissue.allowed_inert(selected, model.n2[selected], 0, 5, 1) + 0.2)
+	words(area.position + Vector2(16, 25), "Tissue inert gas / ambient pressure", INK, 12)
+	words(area.position + Vector2(16, 44), tr("Compartment %d · t½ %.1f min") % [selected + 1, BathysTissue.N_HALF[selected]] if float(state["gas"]["he"]) == 0 else tr("C%d · N₂ %.1f / He %.1f min") % [selected + 1, BathysTissue.N_HALF[selected], BathysTissue.H_HALF[selected]], AQUA, 11)
+	var maximum: float = ceilf(BathysTissue.allowed_inert(selected, model.n2[selected], model.he[selected], 5, 1) + 0.2)
 	axes(plot, 5, maximum, 1)
 	var m_curve := PackedVector2Array()
 	var gf_curve := PackedVector2Array()
@@ -160,19 +164,19 @@ func draw_gradient() -> void:
 		var ambient: float = 1 + i * 0.04
 		var x: float = plot.position.x + plot.size.x * i / 100
 		var gf: float = BathysDeco.gf_at((ambient - 1) * 10, state["anchor_m"], low, high)
-		m_curve.append(Vector2(x, plot.end.y - plot.size.y * BathysTissue.allowed_inert(selected, model.n2[selected], 0, ambient, 1) / maximum))
-		gf_curve.append(Vector2(x, plot.end.y - plot.size.y * BathysTissue.allowed_inert(selected, model.n2[selected], 0, ambient, gf) / maximum))
+		m_curve.append(Vector2(x, plot.end.y - plot.size.y * BathysTissue.allowed_inert(selected, model.n2[selected], model.he[selected], ambient, 1) / maximum))
+		gf_curve.append(Vector2(x, plot.end.y - plot.size.y * BathysTissue.allowed_inert(selected, model.n2[selected], model.he[selected], ambient, gf) / maximum))
 		ambient_curve.append(Vector2(x, plot.end.y - plot.size.y * ambient / maximum))
 	draw_polyline(ambient_curve, MUTED, 1.5, true)
 	draw_polyline(m_curve, VIOLET, 2, true)
 	draw_polyline(gf_curve, AMBER, 2.5, true)
-	var point := Vector2(plot.position.x + plot.size.x * (model.ambient_bar - 1) / 4, plot.end.y - plot.size.y * model.n2[selected] / maximum)
-	var allowed: float = BathysTissue.allowed_inert(selected, model.n2[selected], 0, model.ambient_bar, state["gf"])
+	var point := Vector2(plot.position.x + plot.size.x * (model.ambient_bar - 1) / 4, plot.end.y - plot.size.y * (model.n2[selected] + model.he[selected]) / maximum)
+	var allowed: float = BathysTissue.allowed_inert(selected, model.n2[selected], model.he[selected], model.ambient_bar, state["gf"])
 	draw_dashed_line(Vector2(plot.position.x, point.y), point, AQUA, 1, 4)
-	draw_circle(point, 5, RED if model.n2[selected] > allowed + 1e-8 else AQUA)
+	draw_circle(point, 5, RED if model.n2[selected] + model.he[selected] > allowed + 1e-8 else AQUA)
 	words(Vector2(plot.position.x, plot.end.y + 37), "Ambient pressure · bar", MUTED, 11)
 	var m_label: String = tr("Violet: M-value")
 	words(Vector2(plot.position.x, plot.end.y + 54), m_label, VIOLET, 11)
 	var legend_width: float = ThemeDB.fallback_font.get_string_size(m_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 	words(Vector2(plot.position.x + legend_width + 12, plot.end.y + 54), "Amber: GF limit", AMBER, 11)
-	words(Vector2(plot.position.x, plot.end.y + 70), "Grey: ambient · dot: tissue N₂", MUTED, 11)
+	words(Vector2(plot.position.x, plot.end.y + 70), "Grey: ambient · dot: tissue N₂ + He", MUTED, 11)

@@ -174,3 +174,35 @@ func diagnostic(parameters: Dictionary, distance: float) -> Dictionary:
 	return {"white": -log(maxf(1e-30, d_white / maxf(1e-30, j_white))) / distance,
 		"red": -log(maxf(1e-30, d_red / maxf(1e-30, j_red))) / distance,
 		"back": -log(maxf(1e-30, 1 - back / maxf(1e-30, back_infinity))) / distance}
+
+
+# Colour samples for the teaching scene; each segment integrates the same spectra
+# as the image model. Branch geometry is schematic, not photon transport.
+func scene_rays(parameters: Dictionary, material: int, count: int = 20) -> Dictionary:
+	var profile: Dictionary = water(parameters)
+	var depth: float = parameters["depth"]
+	var distance: float = parameters["range"]
+	var power: float = float(parameters.get("power", 8)) if bool(parameters.get("torch", false)) else 0.0
+	var ambient_samples := PackedVector3Array()
+	var reflected_samples := PackedVector3Array()
+	var torch_samples := PackedVector3Array()
+	var baseline: float = parameters.get("baseline", 0.6)
+	var lamp_length: float = sqrt(distance * distance + baseline * baseline)
+	for sample: int in count + 1:
+		var fraction: float = float(sample) / count
+		var incoming := Vector3.ZERO
+		var reflected := Vector3.ZERO
+		var lamp_ray := Vector3.ZERO
+		for i: int in wavelengths.size():
+			var c: float = float(profile["a"][i]) + float(profile["b"][i])
+			var surface: float = daylight[i]
+			var ambient: float = surface * exp(-float(profile["kd"][i]) * depth)
+			var lamp: float = surface * lamp_target(c, distance, baseline, power)
+			var weight: Vector3 = xyz_weight(i)
+			incoming += weight * surface / PI * exp(-float(profile["kd"][i]) * depth * fraction)
+			reflected += weight * reflectance(material, wavelengths[i]) * (ambient + lamp) / PI * exp(-c * distance * fraction)
+			lamp_ray += weight * surface / PI * exp(-c * lamp_length * fraction) * power / maxf(0.0625, pow(lamp_length * fraction, 2)) * (distance / maxf(lamp_length, 1e-9))
+		ambient_samples.append(linear_rgb(incoming))
+		reflected_samples.append(linear_rgb(reflected))
+		torch_samples.append(linear_rgb(lamp_ray))
+	return {"ambient": ambient_samples, "reflected": reflected_samples, "torch": torch_samples}

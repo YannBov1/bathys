@@ -10,7 +10,7 @@ func run() -> void:
 	app.set_learning_mode(true)
 	var view: BathysLearningView = app.learning_view
 	view.presentation.note_button.button_pressed = false
-	check(view.TOPICS.size() == 21, "five physics topics extend navigation without replacing earlier lessons")
+	check(view.TOPICS.size() == 22, "five physics topics extend navigation without replacing earlier lessons")
 	for kind: String in BathysTransportLessons.KINDS:
 		view.select_lesson(kind)
 		await layout()

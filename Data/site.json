@@ -113,6 +113,22 @@
       "longitudeDeg": 7.327668,
       "depthM": 10.0,
       "spreadM": 1.0
+    },
+    {
+      "id": "hanging_rope",
+      "name": "Hanging rope",
+      "latitudeDeg": 46.21306616,
+      "longitudeDeg": 7.33020365,
+      "depthM": 29.8,
+      "spreadM": 4.0
+    },
+    {
+      "id": "bus_stop",
+      "name": "Bus Stop",
+      "latitudeDeg": 46.21307890,
+      "longitudeDeg": 7.33172882,
+      "depthM": 30.3,
+      "spreadM": 2.2
     }
   ]
 }

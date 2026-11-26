@@ -1,7 +1,7 @@
 class_name BathysOpticsLesson
 extends VBoxContainer
 
-var params: Dictionary = {"water": 2, "depth": 10.0, "range": 3.0, "torch": false,
+var params: Dictionary = {"material": 2, "water": 2, "depth": 10.0, "range": 3.0, "torch": false,
 	"power": 8.0, "baseline": 0.6, "g": 0.9, "diffuse": 0.7, "cone": 3.0, "probe": 550.0, "exposure": 0.0}
 var engine := BathysUnderwaterOptics.new()
 var stage: int = 0
@@ -30,6 +30,8 @@ var phase_info: Label
 var examples: HFlowContainer
 var dirty_time: float = -1
 var curve_signature: String = ""
+var fish_choices: GridContainer
+var fish_buttons: Array[Button] = []
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 9)
@@ -52,6 +54,23 @@ func _ready() -> void:
 	water_picker.select(params["water"])
 	water_picker.item_selected.connect(func(index: int) -> void: params["water"] = index; request_refresh())
 	add_child(water_picker)
+	fish_choices = GridContainer.new()
+	fish_choices.columns = 6
+	add_child(fish_choices)
+	var fish_group := ButtonGroup.new()
+	for entry: Array in [[1, "White fish", Color.WHITE], [2, "Red fish", Color("f56257")], [3, "Yellow fish", Color("ffdc55")], [5, "Green fish", Color("69d38c")], [7, "Blue fish", Color("6f98fc")], [8, "Black fish", Color("30424a")]]:
+		var button := Button.new()
+		button.icon = preload("res://Assets/Icons/lesson-fish-white.svg")
+		button.tooltip_text = entry[1]
+		button.custom_minimum_size = Vector2(44, 36)
+		button.add_theme_constant_override("icon_max_width", 28)
+		for variant: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color"]: button.add_theme_color_override(variant, entry[2])
+		button.toggle_mode = true
+		button.button_group = fish_group
+		button.set_meta("material", entry[0])
+		button.pressed.connect(func() -> void: params["material"] = entry[0]; request_refresh())
+		fish_choices.add_child(button)
+		fish_buttons.append(button)
 	preview_box = BoxContainer.new()
 	preview_box.add_theme_constant_override("separation", 8)
 	add_child(preview_box)
@@ -214,6 +233,7 @@ func set_stage(value: int) -> void:
 func update_visibility() -> void:
 	for i: int in 3: stage_buttons[i].set_pressed_no_signal(stage == i)
 	preview_box.visible = stage == 0
+	fish_choices.visible = stage == 0
 	component_picker.visible = stage == 0
 	torch_switch.visible = stage == 0
 	examples.visible = stage == 0
@@ -250,6 +270,8 @@ func flush_update() -> void:
 	var chosen: Dictionary = params.duplicate()
 	if stage == 2: chosen["torch"] = false
 	result = engine.evaluate(chosen)
+	if stage == 0: result["scene_rays"] = engine.scene_rays(chosen, int(params["material"]))
+	for button: Button in fish_buttons: button.set_pressed_no_signal(button.get_meta("material") == params["material"])
 	if stage == 0:
 		for material: ShaderMaterial in preview_materials:
 			material.set_shader_parameter("direct_colours", result["direct"])
@@ -272,6 +294,7 @@ func flush_update() -> void:
 	update_text()
 
 func adapt() -> void:
+	fish_choices.columns = 6 if size.x >= 310 else 3
 	preview_box.vertical = size.x < 660
 	var image_width: float = (size.x if preview_box.vertical else (size.x - 8) / 2) - 14
 	for aspect: AspectRatioContainer in preview_aspects:
@@ -309,7 +332,7 @@ func update_text() -> void:
 		formula.text = "D = J exp(−βD r)\n\nB = B∞[1 − exp(−βB r)]"
 		status.text = "Broadband direct and backscatter coefficients are different. The direct coefficient also changes with target reflectance and range; it is not one fixed RGB constant for a water class."
 		explanation.text = "These diagnostics integrate 61 wavelengths before fitting effective coefficients to linear CIE Y. They compare white and red targets in ambient light only. The spectrum weights of direct light and veiling light differ, as in the revised underwater image model; these are not calibrated camera RGB fits."
-	assumptions.text = "Model: uniform water, horizontal viewing, D65 daylight, 400–700 nm at 5 nm, CIE 1931 observer, synthetic Lambertian targets and fixed sRGB exposure. The torch uses single scattering and chosen beam geometry; the forward halo is an energy-bounded Gaussian surrogate, not a measured PSF. No full multiple-scattering RTE, fluorescence, camera noise or visual adaptation."
+	assumptions.text = "Model: uniform water, horizontal viewing, D65 daylight, 400–700 nm at 5 nm, CIE 1931 observer, synthetic Lambertian targets and fixed sRGB exposure. The torch uses single scattering and chosen beam geometry; the forward halo is an energy-bounded Gaussian surrogate, not a measured PSF. Ray colours integrate the same spectra and chosen fish reflectance. Animated paths, scattering branches and absorption crosses are schematic, not Monte Carlo photon tracks; scattering redirects light rather than focusing it. No full multiple-scattering RTE, fluorescence, camera noise or visual adaptation."
 	var profile: Dictionary = engine.water(params)
 	if float(profile["b"][30]) * float(params["range"]) > 3:
 		assumptions.text = tr(assumptions.text) + " " + tr("At this optical thickness, multiple scattering is important: treat the preview qualitatively.")

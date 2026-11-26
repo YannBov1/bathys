@@ -14,6 +14,12 @@ var engine: BathysUnderwaterOptics
 var params: Dictionary = {}
 var result: Dictionary = {}
 var curves: Array[Vector3] = []
+var ray_phase: float = 0
+
+func _process(delta: float) -> void:
+	if stage == 0 and is_visible_in_tree():
+		ray_phase = fposmod(ray_phase + delta * 0.25, 1)
+		queue_redraw()
 const VIOLET := Color("b5a3f3")
 const RED := Color("f18e87")
 
@@ -112,15 +118,20 @@ func geometry() -> void:
 	var camera := Vector2(42, y)
 	var target := Vector2(85 + float(params["range"]) / 15 * (size.x - 145), y)
 	draw_texture_rect(preload("res://Assets/Icons/lesson-eye.svg"), Rect2(camera - Vector2(19, 15), Vector2(38, 30)), false)
-	draw_texture_rect(preload("res://Assets/Icons/lesson-fish.svg"), Rect2(target - Vector2(20, 16), Vector2(40, 32)), false)
-	arrow(target - Vector2(14, 0), camera + Vector2(20, 0), AQUA)
+	if result.has("scene_rays"):
+		var rays: Dictionary = result["scene_rays"]
+		draw_light_path(Vector2(target.x, 43), target - Vector2(0, 20), rays["ambient"], float(params["depth"]), false)
+		draw_light_path(target - Vector2(22, 0), camera + Vector2(20, 0), rays["reflected"], float(params["range"]), true)
+		var tint: Color = ray_colour(rays["reflected"][0])
+		draw_texture_rect(preload("res://Assets/Icons/lesson-fish-white.svg"), Rect2(target - Vector2(22, 18), Vector2(44, 36)), false, Color(0.6, 0.8, 0.8, 0.3))
+		draw_texture_rect(preload("res://Assets/Icons/lesson-fish-white.svg"), Rect2(target - Vector2(20, 16), Vector2(40, 32)), false, tint)
 	grip(target + Vector2(0, 29))
 	words(Vector2(16, 25), tr("Depth: %.1f m") % float(params["depth"]), AMBER, 12)
 	words(Vector2(maxf(100, size.x - 155), 25), tr("View: %.1f m") % float(params["range"]), AQUA, 12)
 	for depth: int in [0, 15, 30]:
 		var level: float = 62 + depth / 30.0 * depth_span()
 		words(Vector2(size.x - 38, level + 4), "%d m" % depth, MUTED, 10)
-	arrow(Vector2(target.x, 43), target - Vector2(0, 22), AMBER)
+	words(Vector2(16, size.y - 12), "× absorbed     ↗ scattered", MUTED, 11)
 	if bool(params["torch"]):
 		var lamp: Vector2 = torch_position()
 		draw_dashed_line(camera + Vector2(0, 14), lamp - Vector2(0, 13), MUTED, 1, 3)
@@ -128,7 +139,8 @@ func geometry() -> void:
 		if torch_selected and has_focus(): draw_arc(lamp, 20, 0, TAU, 32, AMBER, 1.5, true)
 		words(lamp + Vector2(35, 4), "%.2f m" % float(params["baseline"]), AMBER, 10)
 		draw_texture_rect(preload("res://Assets/Icons/lesson-torch.svg"), Rect2(lamp - Vector2(16, 12), Vector2(32, 24)), false)
-		arrow(lamp + Vector2(7, 0), target - Vector2(13, 3), AMBER)
+		if result.has("scene_rays"):
+			draw_light_path(lamp + Vector2(18, 0), target - Vector2(20, 3), result["scene_rays"]["torch"], sqrt(pow(float(params["range"]), 2) + pow(float(params["baseline"]), 2)), true)
 
 func spectra() -> void:
 	var rect: Rect2 = plot(0)
@@ -202,3 +214,48 @@ func components() -> void:
 		x += w
 		words(area.position + Vector2(25, 150 + i * 28), tr(["Direct: %.1f%%", "Forward halo: %.1f%%", "Backscatter: %.1f%%"][i]) % (shares[i] * 100), [AQUA, AMBER, VIOLET][i], 13)
 	words(area.position + Vector2(16, area.size.y - 25), "Light fractions, not visibility probabilities", MUTED, 11)
+
+
+func ray_colour(rgb: Vector3) -> Color:
+	var exposure: float = pow(2, float(params.get("exposure", 0)))
+	# Fixed exposure preserves loss of brightness; no per-ray colour normalization.
+	return Color(maxf(0, rgb.x) * exposure, maxf(0, rgb.y) * exposure, maxf(0, rgb.z) * exposure).linear_to_srgb().clamp()
+
+func draw_light_path(start: Vector2, end: Vector2, samples: PackedVector3Array, metres: float, scatter: bool) -> void:
+	if start.distance_to(end) < 6 or samples.is_empty(): return
+	var tangent: Vector2 = (end - start).normalized()
+	var normal := Vector2(-tangent.y, tangent.x)
+	var profile: Dictionary = engine.water(params)
+	var scattering: float = 1 - exp(-float(profile["b"][30]) * metres)
+	var absorption: float = 1 - exp(-float(profile["a"][50]) * metres)
+	for i: int in samples.size() - 1:
+		var f: float = float(i) / (samples.size() - 1)
+		var next: float = float(i + 1) / (samples.size() - 1)
+		var colour: Color = ray_colour(samples[i])
+		draw_line(start.lerp(end, f), start.lerp(end, next), Color(colour, 0.09), 10, true)
+		draw_line(start.lerp(end, f), start.lerp(end, next), Color(colour, 0.9), 3, true)
+	for i: int in 3:
+		var f: float = 0.22 + i * 0.23
+		var at: Vector2 = start.lerp(end, f)
+		var colour: Color = ray_colour(samples[roundi(f * (samples.size() - 1))])
+		if scatter:
+			var spread: float = lerpf(1.1, 0.2, float(params["g"]))
+			var direction: Vector2 = tangent.rotated(spread * (-1 if i % 2 == 0 else 1))
+			var branch_end: Vector2 = at + direction * (28 + 45 * scattering)
+			draw_line(at, branch_end, Color(colour, scattering * 0.5), 1.5, true)
+			draw_circle(at, 2.3, Color(INK, scattering * 0.65))
+		# A terminating side packet distinguishes removal from a direction change.
+		var absorbed: Vector2 = at + normal * (8 + i % 2 * 5)
+		draw_line(at, absorbed, Color(colour, absorption * 0.4), 1, true)
+		draw_line(absorbed - Vector2(3, 3), absorbed + Vector2(3, 3), Color(AMBER, absorption * 0.75), 1, true)
+		draw_line(absorbed + Vector2(-3, 3), absorbed + Vector2(3, -3), Color(AMBER, absorption * 0.75), 1, true)
+	var fraction: float = fposmod(ray_phase, 1)
+	var packet: Color = ray_colour(samples[roundi(fraction * (samples.size() - 1))])
+	draw_circle(start.lerp(end, fraction), 3.2, packet)
+	# Pale incident paths converging on the eye depict veiling light, independently
+	# of the fish colour. Their strength follows the image model's backscatter.
+	if scatter and start.x > end.x:
+		var veil: Color = ray_colour(result["back"])
+		for side: float in [-1, 1]:
+			var point: Vector2 = start.lerp(end, 0.55) + normal * side * 24
+			draw_line(point, end, Color(veil, 0.4), 1, true)

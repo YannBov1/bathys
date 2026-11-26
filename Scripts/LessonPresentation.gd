@@ -316,6 +316,12 @@ func sync() -> void:
 		if view.at_depth: action(view.balance_button, "Balance here")
 		for i: int in 2: action(view.water_buttons[i], "Fresh water" if i == 0 else "Sea water")
 		output(view.numbers, 3)
+	elif key == "caustics":
+		var view: BathysCausticsLesson = host.caustics_view
+		owner = view
+		diagram = view.diagram
+		notes(owner, [view.measurements, view.formula, view.explanation, view.assumptions])
+		hint.text = "Drag the ripple, sun or lake bed"
 	elif key == "buhlmann":
 		var view: BathysBuhlmannLesson = host.buhlmann_view
 		owner = view
@@ -324,6 +330,7 @@ func sync() -> void:
 		control_nodes.append(view.compartment_picker.get_parent())
 		notes(owner, [view.readouts, view.formula, view.status_label.get_parent().get_parent(), view.assumptions, view.summary_label])
 		hint.text = "Select a tissue; change exposure"
+		mixture(view.inputs["oxygen"], view.inputs["helium"])
 		instrument("depth", view.inputs["preview_depth" if view.ascent else "exposure_depth"], "depth", "Depth", "m")
 		if view.ascent:
 			instrument("low", view.inputs["low"], "gauge", "GF Low", "%")
