@@ -327,3 +327,9 @@ Verification: new LightAndMix physics/interaction checks, desktop/French phone r
 
 - Tanks, Route and Playback start collapsed. Small icons sit over the map without reserving space. Tap, click or drag an icon to open its panel. Keyboard focus supports Enter and directional arrows. Open panels keep their resize dividers.
 - Adding a waypoint with Route closed shows a confirmation on the map. Map selection errors also appear there. Both new POIs have French names.
+
+
+## Tank names and phone forms
+
+- Tank names are editable in a wide row even when the card is collapsed. Enter or leaving the field commits the name and updates gas selectors and linked route events. An empty name restores the previous one.
+- On phone widths, planner fields use 16 px text and 44 px minimum height. Form labels and card readouts are larger, and labels can wrap where space is tight.

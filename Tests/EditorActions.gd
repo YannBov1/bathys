@@ -12,6 +12,11 @@ func settle(app: Control) -> void:
 	while app.simulation_busy:
 		await process_frame
 	await process_frame
+func capture(path: String) -> void:
+	if "--visual" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(path)
+
 func run() -> void:
 	root.size = Vector2i(1280, 1000)
 	root.get_node("I18n").set_language("en", false)
@@ -38,6 +43,18 @@ func run() -> void:
 	card = app.tank_list.get_node("Tank_0")
 	button = card.find_child("EditorToggle", true, false)
 	details = card.find_child("InlineEditor", true, false)
+	name_input = card.find_child("name", true, false)
+	check(name_input.editable and not details.visible, "tank name is editable while the other fields are collapsed")
+	var tank_id: String = app.plan["tanks"][0]["id"]
+	name_input.text = "  Main cylinder  "
+	name_input.text_submitted.emit(name_input.text)
+	var start_gas: OptionButton = app.tank_list.find_child("initialTankId", true, false)
+	check(app.plan["tanks"][0]["name"] == "Main cylinder" and start_gas.get_item_text(0) == "Main cylinder", "collapsed tank rename updates the plan and gas picker immediately")
+	name_input.text = "  "
+	name_input.focus_exited.emit()
+	check(name_input.text == "Main cylinder" and app.plan["tanks"][0]["id"] == tank_id, "blank rename keeps the previous name and tank identity")
+	name_input.text = "Back gas"
+	name_input.focus_exited.emit()
 	button.pressed.emit()
 	var reserve: SpinBox = details.find_child("reserveGaugeBar", true, false)
 	reserve.get_line_edit().text = "300"
@@ -66,6 +83,29 @@ func run() -> void:
 	check(not details.visible and app.plan["waypoints"][4]["tankId"] == app.plan["initialTankId"] and app.plan["waypoints"][4]["name"].contains("Back gas"), "gas selection and generated name validate together")
 	root.get_node("I18n").set_language("fr", false)
 	check(button.tr("Validate changes") == "Valider les modifications" and button.tr("Edit gas switch") == "Modifier le changement de gaz", "editor tooltips are available in French")
+	root.size = Vector2i(390, 850)
+	app.toggle_side_panel(true)
+	for frame: int in 5:
+		await process_frame
+	app.page_scroll.scroll_vertical = 10000
+	await process_frame
+	check(name_input.size.y >= 44 and name_input.get_theme_font_size("font_size") >= 16, "phone tank name has a readable font and larger touch target")
+	check(name_input.size.x > 200 and app.get_combined_minimum_size().x <= 390, "phone tank name has a wide row")
+	await capture("res://Screenshots/tank-name-phone.png")
+	var tank_toggle := name_input.get_parent().get_node("EditorToggle") as Button
+	tank_toggle.pressed.emit()
+	for frame: int in 4:
+		await process_frame
+	app.tank_list.get_parent().ensure_control_visible(reserve)
+	await process_frame
+	check(reserve.size.y >= 44 and reserve.get_line_edit().get_theme_font_size("font_size") >= 16, "phone numeric editor has readable text and larger targets")
+	await capture("res://Screenshots/tank-fields-phone.png")
+	app.open_settings()
+	for frame: int in 4:
+		await process_frame
+	check(app.settings_dialog.size.x <= 390 and app.settings_inputs["ppO2Min"].get_line_edit().get_theme_font_size("font_size") >= 16, "French phone settings fit with larger fields")
+	await capture("res://Screenshots/settings-fields-phone.png")
+	app.settings_dialog.hide()
 	root.get_node("I18n").set_language("en", false)
 	await settle(app)
 	print("EDITOR_CHECKS failures=", failures)

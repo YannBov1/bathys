@@ -104,6 +104,7 @@ var save_state_label: Label
 var feedback_label: Label
 var content_box: BoxContainer
 var header_box: HFlowContainer
+var phone_form_sizes: bool = false
 var bottom_panel: PanelContainer
 var bottom_divider: BathysPanelDivider
 var physiology_scroll: ScrollContainer
@@ -295,6 +296,9 @@ func icon_button(icon: String, tooltip: String, callback: Callable) -> Button:
 
 func build_ui() -> void:
 	theme = BathysUiStyle.create_theme()
+	for variation: String in ["BathysFormCaption", "BathysCardReadout"]:
+		theme.set_type_variation(variation, "Label")
+	update_form_sizes()
 	var backdrop := ColorRect.new()
 	backdrop.color = BG
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -343,6 +347,7 @@ func build_ui() -> void:
 	heading.add_child(identity)
 	planning_header_controls.append(identity)
 	var plan_name := LineEdit.new()
+	configure_form_field(plan_name, 28)
 	plan_name.text = str(plan.get("name", "Untitled scenario"))
 	plan_name.name = "PlanName"
 	plan_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -811,7 +816,7 @@ func refresh_route() -> void:
 				move_route(source, direction)
 				call_deferred("focus_route_card", id))
 		header.add_child(icon_button("trash", "Remove event", func() -> void: remove_route(index)))
-		var summary: Label = BathysUiStyle.wrapped("", 11)
+		var summary: Label = form_label("", "BathysCardReadout")
 		row.add_child(summary)
 		route_summaries.append(summary)
 		add_insertion_slot(index + 1)
@@ -899,25 +904,24 @@ func refresh_tanks() -> void:
 		card.name = "Tank_" + str(index)
 		tank_list.add_child(card)
 		var column: VBoxContainer = BathysUiStyle.column(card, 5)
+		var title := HBoxContainer.new()
+		column.add_child(title)
+		var name_input: LineEdit = inline_name(title, tank, true)
+		var details := VBoxContainer.new()
+		details.name = "InlineEditor"
+		details.visible = bool(expanded_tanks.get(tank_id, false))
+		title.add_child(editor_toggle(details, expanded_tanks, tank_id, tank, true, name_input))
 		var header := HBoxContainer.new()
 		header.add_theme_constant_override("separation", 4)
 		column.add_child(header)
 		var glyph := BathysTankGlyph.new()
-		glyph.oxygen_percent = float(tank.get("o2", 0.21))*100
+		glyph.oxygen_percent = float(tank.get("o2", 0.21)) * 100
 		header.add_child(glyph)
-		var title: VBoxContainer = BathysUiStyle.column(header, 3)
-		var name_input: LineEdit = inline_name(title, tank, true)
-		var mix: Label = make_label("", 10, AQUA)
-		title.add_child(mix)
-		var details := VBoxContainer.new()
-		details.name = "InlineEditor"
-		details.visible = bool(expanded_tanks.get(tank_id, false))
-		name_input.editable = details.visible
-		details.visibility_changed.connect(func() -> void: name_input.editable = details.visible)
-		title.add_child(editor_toggle(details, expanded_tanks, tank_id, tank, true, name_input))
+		var mix: Label = form_label("", "BathysCardReadout", AQUA)
+		header.add_child(mix)
 		var dial := BathysSpgDial.new()
 		header.add_child(dial)
-		var metrics: Label = BathysUiStyle.wrapped("", 10)
+		var metrics: Label = form_label("", "BathysCardReadout")
 		column.add_child(metrics)
 		column.add_child(details)
 		var grid: GridContainer = inline_grid(details)
@@ -1347,9 +1351,35 @@ func remove_route(index: int) -> void:
 	(plan["waypoints"] as Array).remove_at(index)
 	changed()
 
+func form_label(message: String, variation: String = "BathysFormCaption", color: Color = BathysUiStyle.MUTED) -> Label:
+	var label := Label.new()
+	label.text = message
+	label.theme_type_variation = variation
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	label.add_theme_color_override("font_color", color)
+	return label
+
+func configure_form_field(field: Control, desktop_height: float) -> void:
+	field.set_meta("desktop_form_height", desktop_height)
+	field.custom_minimum_size.y = 44 if phone_form_sizes else desktop_height
+	if field is SpinBox:
+		field.get_line_edit().add_theme_font_size_override("font_size", 16 if phone_form_sizes else 13)
+
+func update_form_sizes() -> void:
+	phone_form_sizes = get_viewport_rect().size.x < 760
+	for type: String in ["LineEdit", "OptionButton", "PopupMenu"]:
+		theme.set_font_size("font_size", type, 16 if phone_form_sizes else 13)
+	theme.set_font_size("font_size", "BathysFormCaption", 14 if phone_form_sizes else 12)
+	theme.set_font_size("font_size", "BathysCardReadout", 13 if phone_form_sizes else 11)
+	for field: Node in find_children("*", "Control", true, false):
+		if field.has_meta("desktop_form_height"):
+			configure_form_field(field, float(field.get_meta("desktop_form_height")))
+
 func inline_number(grid: GridContainer, key: String, caption: String, target: Dictionary,
 		minimum: float, maximum: float, step: float, suffix: String, factor: float = 1.0) -> SpinBox:
-	grid.add_child(make_label(caption, 10, BathysUiStyle.MUTED))
+	grid.add_child(form_label(caption))
 	var input := SpinBox.new()
 	input.name = key
 	var help: Dictionary = {"sacLPerMin": "Surface air consumption: gas used per minute at surface pressure.", "gfLow": "Gradient factor used for deeper decompression stops. Low must not exceed High.", "gfHigh": "Gradient factor approaching the surface. High must be at least Low.", "waterlineAltitudeNf02M": "Illustrative lake elevation in the NF02 datum; affects depth and atmospheric pressure.", "reserveGaugeBar": "Simulation stops if this tank would fall below its reserve.", "targetDepthM": "Depth below the selected waterline, independent of lakebed depth."}
@@ -1361,7 +1391,8 @@ func inline_number(grid: GridContainer, key: String, caption: String, target: Di
 	input.suffix = tr(suffix)
 	input.value = float(target.get(key, minimum / factor)) * factor
 	input.select_all_on_focus = true
-	input.custom_minimum_size = Vector2(90, 30)
+	input.custom_minimum_size.x = 120
+	configure_form_field(input, 30)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(input)
 	input.value_changed.connect(func(value: float) -> void: commit_inline(target, key, value / factor))
@@ -1381,22 +1412,50 @@ func inline_name(parent: Node, target: Dictionary, tank: bool = false) -> LineEd
 	input.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	input.add_theme_color_override("font_uneditable_color", INK)
 	input.text = str(target.get("name", ""))
-	input.custom_minimum_size = Vector2(65, 28)
+	input.custom_minimum_size.x = 65
+	configure_form_field(input, 28)
 	input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(input)
+	if tank:
+		input.accessibility_name = tr("Tank name")
 	var commit: Callable = func() -> void:
-		if input.text == str(target.get("name", "")):
+		var original: String = str(target.get("name", ""))
+		var edited: String = input.text.strip_edges() if tank else input.text
+		if tank and edited.is_empty():
+			input.text = original
 			return
-		commit_inline(target, "name", input.text)
 		if tank:
-			for item: Variant in plan["waypoints"]:
-				var waypoint: Dictionary = item as Dictionary
-				if waypoint.get("kind") == "switch" and waypoint.get("tankId") == target.get("id"):
-					waypoint["name"] = tr("Switch to ") + input.text
+			input.text = edited
+		if edited == original:
+			return
+		commit_inline(target, "name", edited)
+		if tank:
+			update_tank_name_references(str(target["id"]), edited)
 	input.set_meta("commit_edit", commit)
 	input.text_submitted.connect(func(_value: String) -> void: commit.call())
 	input.focus_exited.connect(commit)
 	return input
+
+func update_tank_name_references(tank_id: String, display_name: String) -> void:
+	for choice: OptionButton in find_children("*", "OptionButton", true, false):
+		if choice.name not in ["initialTankId", "tankId"]:
+			continue
+		for index: int in choice.item_count:
+			if choice.get_item_metadata(index) == tank_id:
+				choice.set_item_text(index, display_name)
+	var route: Array = plan["waypoints"]
+	for index: int in route.size():
+		var event: Dictionary = route[index]
+		if event.get("kind") != "switch" or event.get("tankId") != tank_id:
+			continue
+		event["name"] = tr("Switch to ") + display_name
+		var card := route_list.get_node_or_null("Route_" + str(index))
+		if card != null:
+			var name_field := card.find_child("name", true, false) as LineEdit
+			name_field.text = event["name"]
+			card.event_name = event["name"]
+	update_route_summaries()
+	update_saved_state()
 
 func commit_inline(target: Dictionary, key: String, value: Variant) -> void:
 	if target.get(key) == value:
@@ -1445,6 +1504,9 @@ func gas_selector(parent: Node, target: Dictionary, key: String) -> OptionButton
 	choice.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	choice.name = key
+	choice.fit_to_longest_item = false
+	choice.clip_text = true
+	configure_form_field(choice, 31)
 	for item: Variant in plan["tanks"]:
 		var tank: Dictionary = item as Dictionary
 		choice.add_item(str(tank["name"]))
@@ -1585,6 +1647,8 @@ func update_saved_state() -> void:
 func adapt_layout() -> void:
 	if content_box == null:
 		return
+	if phone_form_sizes != (get_viewport_rect().size.x < 760):
+		update_form_sizes()
 	var narrow: bool = get_viewport_rect().size.x < 1100
 	content_box.vertical = narrow
 	var ordered: Array = [center_panel, left_divider_slot, left_panel, right_divider_slot, right_panel] if narrow else [left_panel, left_divider_slot, center_panel, right_divider_slot, right_panel]
@@ -1916,7 +1980,7 @@ func open_settings() -> void:
 	body.add_child(grid)
 	var limits: Dictionary = BathysPlan.limits_for(plan)
 	for entry: Array in [["ppO2Min", "Minimum ppO₂", 0.01, 3.0, 0.01, "bar"], ["ppO2WorkingMax", "Working maximum ppO₂ / MOD", 0.01, 3.0, 0.01, "bar"], ["ppO2Max", "Maximum ppO₂", 0.01, 3.0, 0.01, "bar"], ["densityWarning", "Gas density warning", 0.1, 20.0, 0.1, "g/L"], ["densityMax", "Maximum gas density", 0.1, 20.0, 0.1, "g/L"], ["endMax", "Maximum END", 1.0, 100.0, 1.0, "m"]]:
-		grid.add_child(make_label(str(entry[1]), 12))
+		grid.add_child(form_label(str(entry[1])))
 		var input := SpinBox.new()
 		input.name = str(entry[0])
 		input.min_value = float(entry[2])
@@ -1924,7 +1988,8 @@ func open_settings() -> void:
 		input.step = float(entry[4])
 		input.suffix = str(entry[5])
 		input.value = float(limits[str(entry[0])])
-		input.custom_minimum_size.x = 100
+		input.custom_minimum_size.x = 120
+		configure_form_field(input, 30)
 		grid.add_child(input)
 		settings_inputs[str(entry[0])] = input
 	body.add_child(make_label("NEW ROUTE EVENTS", 16, AQUA))
@@ -1934,7 +1999,7 @@ func open_settings() -> void:
 	body.add_child(route_grid)
 	var route_defaults: Dictionary = BathysPlan.route_defaults_for(plan)
 	for entry: Array in [["sacLPerMin", "Default SAC", 1.0, 100.0, 0.5, "L/min"], ["speedMPerMin", "Default swim speed", 1.0, 60.0, 0.5, "m/min"]]:
-		route_grid.add_child(make_label(str(entry[1]), 12))
+		route_grid.add_child(form_label(str(entry[1])))
 		var input := SpinBox.new()
 		input.name = "Default_" + str(entry[0])
 		input.min_value = float(entry[2])
@@ -1942,7 +2007,8 @@ func open_settings() -> void:
 		input.step = float(entry[4])
 		input.suffix = str(entry[5])
 		input.value = float(route_defaults[str(entry[0])])
-		input.custom_minimum_size.x = 100
+		input.custom_minimum_size.x = 120
+		configure_form_field(input, 30)
 		route_grid.add_child(input)
 		settings_route_inputs[str(entry[0])] = input
 	settings_error = BathysUiStyle.wrapped("", 12, RED)
@@ -2386,7 +2452,8 @@ func editor_toggle(details: Control, expanded: Dictionary, item_id: String, targ
 	var button := Button.new()
 	button.name = "EditorToggle"
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	button.custom_minimum_size = Vector2(34, 31)
+	button.custom_minimum_size.x = 34
+	configure_form_field(button, 31)
 	button.focus_mode = Control.FOCUS_ALL
 	button.toggle_mode = true
 	var edit_hint: String = "Edit tank" if tank else {"travel": "Edit waypoint", "hold": "Edit hold", "switch": "Edit gas switch"}.get(str(target.get("kind", "travel")), "Edit waypoint")
