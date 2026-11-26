@@ -87,6 +87,11 @@ var tank_panel_height: float = 320
 var route_panel_height: float = 400
 var panel_drag_origin: Vector2 = Vector2.ZERO
 var panel_drag_extent: float = 0
+var side_drag_direction: float = 1
+var divider_overlay: Control
+var left_divider_slot: Control
+var right_divider_slot: Control
+var bottom_divider_slot: Control
 var settings_error: Label
 var metric_cards: Dictionary = {}
 var visible_metrics: Array[String] = ["depthM"]
@@ -103,7 +108,7 @@ var bottom_panel: PanelContainer
 var bottom_divider: BathysPanelDivider
 var physiology_scroll: ScrollContainer
 var physiology_panel_height: float = 200
-var physiology_collapsed: bool = false
+var physiology_collapsed: bool = true
 var physiology_drag_origin: Vector2 = Vector2.ZERO
 var physiology_drag_height: float = 0
 var physiology_drag_restore_height: float = 200
@@ -130,6 +135,8 @@ var lake: BathysLakeViewport
 var view_container: Control
 var view_3d: bool = false
 var status_label: Label
+var map_notice: Label
+var map_notice_timer: Timer
 var view_label: Label
 var metric_label: Label
 var telemetry_label: Label
@@ -214,6 +221,8 @@ func acknowledge_educational_use() -> void:
 	if is_instance_valid(educational_notice): educational_notice.hide()
 
 func _process(delta: float) -> void:
+	if is_instance_valid(divider_overlay) and divider_overlay.visible:
+		position_panel_handles()
 	if not route_drag_id.is_empty():
 		update_route_drag(delta)
 	if sim_debounce >= 0.0:
@@ -363,11 +372,12 @@ func build_ui() -> void:
 	root.add_child(content)
 	var tanks_panel: PanelContainer = BathysUiStyle.panel()
 	left_panel = tanks_panel
+	tanks_panel.hide()
 	tanks_panel.custom_minimum_size.x = 290
 	content.add_child(tanks_panel)
 	tank_list = scroll_column(tanks_panel)
 	left_divider = create_panel_divider(true)
-	content.add_child(left_divider)
+	left_divider_slot = make_divider_slot(content)
 	var center: PanelContainer = BathysUiStyle.panel()
 	center_panel = center
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -409,8 +419,27 @@ func build_ui() -> void:
 	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	map.poi_clicked.connect(on_poi_clicked)
 	map.terrain_clicked.connect(on_terrain_clicked)
-	map.pick_rejected.connect(func(message: String) -> void: status_label.text = message)
+	map.pick_rejected.connect(show_map_notice)
 	view_container.add_child(map)
+	var notice_layer := MarginContainer.new()
+	notice_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE)
+	notice_layer.offset_left = 12
+	notice_layer.offset_right = -12
+	notice_layer.offset_top = 12
+	notice_layer.offset_bottom = -12
+	notice_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view_container.add_child(notice_layer)
+	map_notice = BathysUiStyle.wrapped("", 12, BathysUiStyle.TEXT)
+	map_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_notice.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	map_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	map_notice.add_theme_stylebox_override("normal", BathysUiStyle.box(BathysUiStyle.BG, BathysUiStyle.EDGE, 7, 7))
+	notice_layer.add_child(map_notice)
+	map_notice.hide()
+	map_notice_timer = Timer.new()
+	map_notice_timer.one_shot = true
+	map_notice_timer.timeout.connect(map_notice.hide)
+	add_child(map_notice_timer)
 	var legend := HBoxContainer.new()
 	center_stack.add_child(legend)
 	for entry: Array in [["0–10", "54b9b1"], ["10–20", "379f9d"], ["20–30", "1b7083"], ["30–40 m", "154966"]]:
@@ -422,9 +451,10 @@ func build_ui() -> void:
 	view_hint = BathysUiStyle.wrapped("", 11)
 	center_stack.add_child(view_hint)
 	right_divider = create_panel_divider(false)
-	content.add_child(right_divider)
+	right_divider_slot = make_divider_slot(content)
 	var right: PanelContainer = BathysUiStyle.panel(BathysUiStyle.PANEL, 4)
 	right_panel = right
+	right.hide()
 	right.custom_minimum_size.x = 390
 	content.add_child(right)
 	var tabs := TabContainer.new()
@@ -434,9 +464,10 @@ func build_ui() -> void:
 	site_list = scroll_column(tabs, "SITE")
 	tissue_list = scroll_column(tabs, "TISSUES")
 	bottom_divider = create_physiology_divider()
-	root.add_child(bottom_divider)
+	bottom_divider_slot = make_divider_slot(root)
 	var bottom: PanelContainer = BathysUiStyle.panel(BG, 9)
 	bottom_panel = bottom
+	bottom.hide()
 	bottom.custom_minimum_size.y = physiology_panel_height
 	bottom.size_flags_vertical = Control.SIZE_SHRINK_END
 	root.add_child(bottom)
@@ -573,6 +604,14 @@ func build_ui() -> void:
 	learning_view = BathysLearningView.new()
 	learning_view.hide()
 	shell.add_child(learning_view)
+	# Keep input on the same control throughout a drag as it moves between
+	# an overlay icon and a divider in the layout.
+	divider_overlay = Control.new()
+	divider_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	divider_overlay.clip_contents = true
+	add_child(divider_overlay)
+	for divider: BathysPanelDivider in [left_divider, right_divider, bottom_divider]:
+		divider_overlay.add_child(divider)
 	set_bathymetry(false)
 	set_playback_available(false)
 	if OS.has_feature("web"):
@@ -606,7 +645,7 @@ func set_learning_mode(enabled: bool) -> void:
 		play_button.text = "PLAY"
 	content_box.visible = not enabled
 	bottom_panel.visible = not enabled and not physiology_collapsed
-	bottom_divider.visible = not enabled
+	divider_overlay.visible = not enabled
 	for control: Control in planning_header_controls:
 		control.visible = not enabled
 	learning_view.visible = enabled
@@ -650,8 +689,9 @@ func show_3d() -> void:
 		lake.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		lake.poi_clicked.connect(on_poi_clicked)
 		lake.terrain_clicked.connect(on_terrain_clicked)
-		lake.pick_rejected.connect(func(message: String) -> void: status_label.text = message)
+		lake.pick_rejected.connect(show_map_notice)
 		view_container.add_child(lake)
+		view_container.move_child(map_notice.get_parent(), -1)
 		lake.load_site(site, float((plan["environment"] as Dictionary)["waterlineAltitudeNf02M"]))
 		lake.set_gpx_overlays(gpx_overlays)
 		var compass := BathysCompass.new()
@@ -1221,6 +1261,7 @@ func snapshot() -> void:
 	redo_stack.clear()
 
 func restore_from_stack(source: Array[String], destination: Array[String]) -> void:
+	map_notice.hide()
 	if source.is_empty():
 		return
 	destination.append(JSON.stringify(plan))
@@ -1546,19 +1587,60 @@ func adapt_layout() -> void:
 		return
 	var narrow: bool = get_viewport_rect().size.x < 1100
 	content_box.vertical = narrow
-	var ordered: Array = [center_panel, left_divider, left_panel, right_divider, right_panel] if narrow else [left_panel, left_divider, center_panel, right_divider, right_panel]
+	var ordered: Array = [center_panel, left_divider_slot, left_panel, right_divider_slot, right_panel] if narrow else [left_panel, left_divider_slot, center_panel, right_divider_slot, right_panel]
 	for index: int in ordered.size():
 		content_box.move_child(ordered[index], index)
 	left_divider.horizontal = narrow
 	right_divider.horizontal = narrow
+	left_divider.collapsed = not left_panel.visible
+	right_divider.collapsed = not right_panel.visible
+	bottom_divider.collapsed = physiology_collapsed
+	var side_gutter := Vector2(0, 10) if narrow else Vector2(10, 0)
+	left_divider_slot.custom_minimum_size = side_gutter
+	right_divider_slot.custom_minimum_size = side_gutter
+	bottom_divider_slot.custom_minimum_size = Vector2(0, 10)
+	left_divider_slot.visible = left_panel.visible
+	right_divider_slot.visible = right_panel.visible
+	bottom_divider_slot.visible = not physiology_collapsed
 	left_panel.custom_minimum_size = Vector2(0 if narrow else tank_panel_width, tank_panel_height if narrow else 0)
 	right_panel.custom_minimum_size = Vector2(0 if narrow else route_panel_width, route_panel_height if narrow else 0)
+	center_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
 	center_panel.custom_minimum_size.y = 350
 	content_box.custom_minimum_size.y = (370 + (tank_panel_height if left_panel.visible else 0) + (route_panel_height if right_panel.visible else 0)) if narrow else 390
 	var minimum_card_width: float = 160
 	for key: String in visible_metrics:
 		minimum_card_width = maxf(minimum_card_width, (metric_cards[key] as Control).get_combined_minimum_size().x)
 	metric_grid.columns = maxi(1, mini(visible_metrics.size(), int((get_viewport_rect().size.x - 70) / minimum_card_width)))
+
+func make_divider_slot(parent: Control) -> Control:
+	var slot := Control.new()
+	slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(slot)
+	return slot
+
+func position_panel_handles() -> void:
+	var clip_rect: Rect2 = page_scroll.get_global_rect()
+	divider_overlay.global_position = clip_rect.position
+	divider_overlay.size = clip_rect.size
+	var bounds: Rect2 = view_container.get_global_rect()
+	var middle: Vector2 = bounds.get_center()
+	var bottom: float = bounds.end.y - (52 if content_box.vertical else 28)
+	var tanks_at := Vector2(bounds.position.x + 26, middle.y)
+	var route_at := Vector2(bounds.end.x - 26, middle.y)
+	if content_box.vertical:
+		tanks_at = Vector2(middle.x - 49, bottom)
+		route_at = Vector2(middle.x + 49, bottom)
+	place_panel_handle(left_divider, left_divider_slot, tanks_at)
+	place_panel_handle(right_divider, right_divider_slot, route_at)
+	place_panel_handle(bottom_divider, bottom_divider_slot, Vector2(middle.x, bottom))
+
+func place_panel_handle(divider: BathysPanelDivider, slot: Control, center: Vector2) -> void:
+	var bounds: Rect2 = slot.get_global_rect()
+	if divider.collapsed:
+		var target := Vector2(40, 40)
+		bounds = Rect2(center - target / 2, target)
+	divider.global_position = bounds.position
+	divider.size = bounds.size
 
 func open_metrics_menu() -> void:
 	metrics_menu.clear()
@@ -1677,6 +1759,11 @@ func insert_event(index: int, switch: bool) -> void:
 	expanded_routes[str(event["id"])] = true
 	changed(true)
 
+func show_map_notice(message: String) -> void:
+	map_notice.text = tr(message)
+	map_notice.show()
+	map_notice_timer.start(3.5)
+
 func add_inspected_waypoint() -> void:
 	if inspection_location.is_empty():
 		return
@@ -1690,6 +1777,8 @@ func add_inspected_waypoint() -> void:
 	(plan["waypoints"] as Array).append(waypoint)
 	dismiss_inspection()
 	changed(true)
+	if not right_panel.visible:
+		show_map_notice("Waypoint added · open Route to edit it")
 
 func new_plan() -> void:
 	snapshot()
@@ -1711,6 +1800,9 @@ func set_playback_available(available: bool) -> void:
 func create_physiology_divider() -> BathysPanelDivider:
 	var divider := BathysPanelDivider.new()
 	divider.name = "PhysiologyDivider"
+	divider.caption = "Playback"
+	divider.icon = preload("res://Assets/Icons/lesson-chart.svg")
+	divider.open_hint = "Open playback and dive physiology · click, tap or drag"
 	divider.horizontal = true
 	divider.drag_started.connect(func(at: Vector2) -> void:
 		physiology_drag_origin = at
@@ -2113,6 +2205,8 @@ func update_gas_gauges() -> void:
 
 func capture_map_jpg() -> PackedByteArray:
 	dismiss_inspection()
+	map_notice.hide()
+	divider_overlay.hide()
 	var credit := ColorRect.new()
 	credit.color = BG
 	credit.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -2126,11 +2220,12 @@ func capture_map_jpg() -> PackedByteArray:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var screenshot: Image = get_viewport().get_texture().get_image()
+	divider_overlay.visible = not learning_mode
 	var rectangle := Rect2i(view_container.get_global_rect())
 	var available := Rect2i(Vector2i.ZERO, screenshot.get_size())
 	credit.queue_free()
 	if not available.encloses(rectangle) or rectangle.size.x <= 0 or rectangle.size.y <= 0:
-		status_label.text = "Scroll the map fully into view before exporting."
+		show_map_notice("Scroll the map fully into view before exporting.")
 		return PackedByteArray()
 	return screenshot.get_region(rectangle).save_jpg_to_buffer(0.95)
 
@@ -2166,23 +2261,35 @@ func export_map_jpg() -> void:
 func toggle_side_panel(tanks: bool) -> void:
 	var panel: PanelContainer = left_panel if tanks else right_panel
 	panel.visible = not panel.visible
+	if not tanks and panel.visible:
+		map_notice.hide()
 	adapt_layout()
 
 func create_panel_divider(tanks: bool) -> BathysPanelDivider:
 	var divider := BathysPanelDivider.new()
 	divider.name = "TankDivider" if tanks else "RouteDivider"
+	divider.caption = "Tanks" if tanks else "Route"
+	divider.icon = preload("res://Assets/Icons/cylinder.svg") if tanks else preload("res://Assets/Icons/event-swim.svg")
+	divider.open_hint = "Open tanks · click, tap or drag" if tanks else "Open route and site details · click, tap or drag"
 	divider.drag_started.connect(func(at: Vector2) -> void:
 		panel_drag_origin = at
 		var panel: PanelContainer = left_panel if tanks else right_panel
-		panel_drag_extent = panel.size.y if panel.visible else 0.0)
+		panel_drag_extent = panel.size.y if panel.visible else 0.0
+		side_drag_direction = 1.0 if panel.visible else -1.0)
 	divider.dragged.connect(func(at: Vector2) -> void: resize_side_panel(tanks, at))
 	divider.toggle_requested.connect(func() -> void: toggle_side_panel(tanks))
 	divider.nudged.connect(func(distance: float) -> void:
 		var at: Vector2 = divider.get_global_rect().get_center()
+		var panel: PanelContainer = left_panel if tanks else right_panel
+		var inward: bool = distance > 0 if tanks and not content_box.vertical else distance < 0
+		if not panel.visible:
+			if inward:
+				toggle_side_panel(tanks)
+			return
 		if content_box.vertical:
 			panel_drag_origin = at
-			var panel: PanelContainer = left_panel if tanks else right_panel
-			panel_drag_extent = panel.size.y if panel.visible else 0.0
+			panel_drag_extent = panel.size.y
+			side_drag_direction = 1.0
 			at.y += distance
 		else:
 			at.x += distance
@@ -2193,7 +2300,7 @@ func resize_side_panel(tanks: bool, at: Vector2) -> void:
 	var panel: PanelContainer = left_panel if tanks else right_panel
 	var extent: float
 	if content_box.vertical:
-		extent = panel_drag_extent + panel_drag_origin.y - at.y
+		extent = panel_drag_extent + side_drag_direction * (at.y - panel_drag_origin.y)
 	else:
 		var bounds: Rect2 = content_box.get_global_rect()
 		extent = at.x - bounds.position.x if tanks else bounds.end.x - at.x

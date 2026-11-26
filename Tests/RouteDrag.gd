@@ -54,6 +54,7 @@ func run() -> void:
 	var app: Control = load("res://Main.tscn").instantiate()
 	root.add_child(app)
 	app.acknowledge_educational_use()
+	app.toggle_side_panel(false)
 	await settle(app)
 	var example: Dictionary = BathysPlan.example(app.site)
 	var last: Dictionary = BathysPlan.waypoint_at_poi(app.site.pois[2])

@@ -38,6 +38,8 @@ func run() -> void:
 	var app: Control = load("res://Main.tscn").instantiate()
 	root.add_child(app)
 	app.acknowledge_educational_use()
+	app.toggle_side_panel(true)
+	app.toggle_side_panel(false)
 	await layout()
 	var bounds: Rect2 = app.content_box.get_global_rect()
 	var y: float = app.left_divider.get_global_rect().get_center().y

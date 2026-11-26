@@ -321,3 +321,9 @@ Verification: `Tests/CylinderTrim.gd` checks moment balance, four distinct attit
 - Added French text, updated navigation checks for twenty-two lessons and documented [model assumptions and controls](Data/LightLessons.md).
 
 Verification: new LightAndMix physics/interaction checks, desktop/French phone renders and existing numerical, optical, decompression, playback, lesson and navigation suites. Repeated topic switching checks include returning to the colour comparison after cycling through every lesson.
+
+
+## Map as the starting view
+
+- Tanks, Route and Playback start collapsed. Small icons sit over the map without reserving space. Tap, click or drag an icon to open its panel. Keyboard focus supports Enter and directional arrows. Open panels keep their resize dividers.
+- Adding a waypoint with Route closed shows a confirmation on the map. Map selection errors also appear there. Both new POIs have French names.

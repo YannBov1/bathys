@@ -18,6 +18,9 @@ func run() -> void:
 	var app: Control = load("res://Main.tscn").instantiate()
 	root.add_child(app)
 	app.acknowledge_educational_use()
+	app.toggle_side_panel(true)
+	app.toggle_side_panel(false)
+	app.toggle_physiology_panel()
 	await settle(app)
 	var original_width: float = app.view_container.size.x
 	app.toggle_side_panel(true)

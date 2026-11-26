@@ -1105,5 +1105,15 @@
   "Uses the app’s nitrogen and helium half-times and pressure-weighted a/b coefficients. Initial equilibrium: surface air at 1 bar, water vapour 0.0627 bar. The selected gas applies to both profile stages; no gas switch or travel-time exchange is added. GF limits apply to total tissue N₂ + He. Depth uses +1 bar/10 m. GF Low uses the initial ceiling rounded up to 3 m as a frozen anchor, not an ascent schedule. No oxygen toxicity or mixture suitability is assessed here; this is a separate teaching experiment.": "Demi-temps de l’azote et de l’hélium et coefficients a/b pondérés par leurs pressions selon le modèle de l’application. Équilibre initial avec l’air de surface à 1 bar ; vapeur d’eau à 0,0627 bar. Le mélange sélectionné s’applique aux deux étapes ; aucun changement de gaz ni échange pendant les trajets n’est ajouté. Les limites GF portent sur le total tissulaire N₂ + He. La profondeur utilise +1 bar/10 m. Le GF bas prend pour ancrage figé le plafond initial arrondi à 3 m ; ce n’est pas un programme de remontée. Toxicité de l’oxygène et adéquation du mélange ne sont pas évaluées ici ; l’expérience reste pédagogique et indépendante.",
   "Model: uniform water, horizontal viewing, D65 daylight, 400–700 nm at 5 nm, CIE 1931 observer, synthetic Lambertian targets and fixed sRGB exposure. The torch uses single scattering and chosen beam geometry; the forward halo is an energy-bounded Gaussian surrogate, not a measured PSF. Ray colours integrate the same spectra and chosen fish reflectance. Animated paths, scattering branches and absorption crosses are schematic, not Monte Carlo photon tracks; scattering redirects light rather than focusing it. No full multiple-scattering RTE, fluorescence, camera noise or visual adaptation.": "Modèle : eau homogène, visée horizontale, lumière D65, spectre 400–700 nm par pas de 5 nm, observateur CIE 1931, cibles lambertiennes synthétiques et exposition sRGB fixe. La lampe utilise la diffusion simple et une géométrie choisie ; le halo avant est un substitut gaussien borné en énergie, sans PSF mesurée. Les couleurs des rayons intègrent les mêmes spectres et la réflectance du poisson choisi. Trajets animés, branches diffusées et croix d’absorption sont schématiques, sans suivi Monte-Carlo de photons ; la diffusion redirige la lumière sans la focaliser. Sans résolution complète du transfert radiatif à diffusion multiple, fluorescence, bruit de caméra ni adaptation visuelle.",
   "Ripple %.1f cm · spacing %.2f m · sun %.0f°": "Ride %.1f cm · espacement %.2f m · soleil %.0f°",
-  "C%d · N₂ %.1f / He %.1f min": "C%d · N₂ %.1f / He %.1f min"
+  "C%d · N₂ %.1f / He %.1f min": "C%d · N₂ %.1f / He %.1f min",
+  "Hanging rope": "Corde suspendue",
+  "Bus Stop": "Arrêt de bus",
+  "Bus stop": "Arrêt de bus",
+  "Tanks": "Bouteilles",
+  "Route": "Parcours",
+  "Playback": "Lecture",
+  "Open playback and dive physiology · click, tap or drag": "Ouvrir la lecture et la physiologie · cliquez, touchez ou glissez",
+  "Open tanks · click, tap or drag": "Ouvrir les bouteilles · cliquez, touchez ou glissez",
+  "Open route and site details · click, tap or drag": "Ouvrir le parcours et les détails du site · cliquez, touchez ou glissez",
+  "Waypoint added · open Route to edit it": "Étape ajoutée · ouvrez Parcours pour la modifier"
 }
