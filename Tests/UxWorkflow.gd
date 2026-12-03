@@ -73,7 +73,11 @@ func run() -> void:
 	app.plan["tanks"][0]["startGaugeBar"] = 51
 	app.request_simulation()
 	await settle(app)
-	check(app.feedback_label.visible and app.selected_event >= 0, "failed simulation identifies affected route event")
+	check(app.feedback_label.visible and not app.frames.is_empty() and app.selected_event < 0, "reserve warning leaves playback available")
+	app.plan["waypoints"][2]["targetDepthM"] = 25.0
+	app.request_simulation()
+	await settle(app)
+	check(app.simulation_notice.visible and app.frames.is_empty() and app.selected_event == 2, "invalid hold blocks simulation and identifies the affected event")
 	root.size = Vector2i(390, 844)
 	app.adapt_layout()
 	await process_frame

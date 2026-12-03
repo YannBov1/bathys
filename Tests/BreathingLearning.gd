@@ -43,8 +43,8 @@ func run() -> void:
 	await layout()
 	var view: BathysLearningView = app.learning_view
 	var lesson: BathysBreathingLessons = view.breathing_view
-	check(view.topic_buttons.size() == 22 and view.CATEGORIES.size() == 3, "twenty-two topics are organized into three categories")
-	check(view.topic_picker.item_count == 25, "compact selector retains category separators")
+	check(view.topic_buttons.size() == view.TOPICS.size() and view.CATEGORIES.size() == 4, "all topics are organized into four categories")
+	check(view.topic_picker.item_count == view.TOPICS.size() + view.PHYSICS_SECTIONS.size() + view.CATEGORIES.size() - 1, "compact selector retains grouped separators")
 	for index: int in view.TOPICS.size():
 		check(view.topic_picker.get_item_index(index) >= 0 and not view.topic_picker.is_item_disabled(view.topic_picker.get_item_index(index)), "stable dropdown topic ID " + str(index))
 	await choose(view, "oxygen")

@@ -83,7 +83,7 @@ func _draw() -> void:
 		var font_size: int = 10
 		var label_width: float = ThemeDB.fallback_font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 		if height >= 16: draw_string(ThemeDB.fallback_font, Vector2(left + (width - label_width) / 2, y + height / 2 + 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, ink)
-		else: draw_string(ThemeDB.fallback_font, Vector2(7 + i * 42, baseline + 10), labels[i] + " %.0f" % fractions[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, colors[i])
+		else: draw_string(ThemeDB.fallback_font, Vector2(7 + i * (size.x - 8) / 3, baseline + 10), labels[i] + " %.0f" % fractions[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, colors[i])
 		y += height
 	for i: int in 2:
 		var at: float = divider(i)

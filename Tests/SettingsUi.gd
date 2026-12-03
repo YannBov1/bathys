@@ -61,7 +61,36 @@ func run() -> void:
 	limits["ppO2Min"] = 0.3
 	app.apply_limits(limits, false)
 	await settle(app)
-	check(app.frames.is_empty() and app.feedback_label.text.contains("0.30"), "simulation enforces configured oxygen range")
+	check(not app.frames.is_empty() and app.feedback_label.text.contains("0.30"), "oxygen minimum warns without stopping playback")
+	var tank: Dictionary = app.plan["tanks"][0]
+	tank["o2"] = 1.0
+	tank["n2"] = 0.0
+	tank["startGaugeBar"] = 5.0
+	tank["reserveGaugeBar"] = 3.0
+	app.request_simulation()
+	await settle(app)
+	check(app.feedback_label.text.contains("Working MOD exceeded") and app.feedback_label.text.contains("has reached its reserve."), "full playback reports MOD and reserve separately")
+	check(app.simulation_notice.is_visible_in_tree() and app.simulation_notice.text == "Not enough gas to complete the path", "shortfall is visible on the map with physiology collapsed")
+	check(app.legs.size() == 2 and app.selected_event == -1, "shortfall preserves the full route")
+	app.simulation_notice.pressed.emit()
+	await process_frame
+	var dialog: AcceptDialog = app.get_child(-1) as AcceptDialog
+	check(dialog != null and dialog.visible and dialog.title == "Simulation details", "the map warning opens a details dialog")
+	if dialog != null:
+		dialog.hide()
+		dialog.queue_free()
+	if "--visual" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://Screenshots/workspace-gas-warning.png")
+	var previous_pressure: float = 5.0
+	for frame: Dictionary in app.frames:
+		var pressure: float = frame["tankGaugeBar"][0]
+		if pressure < 0 or pressure > previous_pressure + 0.000001:
+			check(false, "a depleted tank never gains pressure or goes negative")
+			break
+		previous_pressure = pressure
+	app.seek(app.scrubber.max_value)
+	check(absf(app.current_frame()["depthM"] - float(app.plan["waypoints"][-1]["targetDepthM"])) < 0.01, "scrubber reaches the final waypoint after a gas shortfall")
 	check(app.find_child("LoadAction", true, false) != null and app.find_child("SaveAction", true, false) != null and app.find_child("ExportAction", true, false) != null, "header has three named file actions")
 	print("SETTINGS_CHECKS failures=", failures)
 	app.queue_free()

@@ -79,7 +79,7 @@ func run() -> void:
 	await settle(app)
 	localization.set_language("fr", false)
 	await settle(app)
-	check(app.feedback_label.text.contains("plage") and app.feedback_label.text.contains("Étape"), "formatted simulation failures update in French")
+	check(app.feedback_label.text.contains("inférieure au minimum") and app.feedback_label.text.contains("Étape"), "formatted simulation warnings update in French")
 	localization.set_language("en", false)
 	app.queue_free()
 	await process_frame

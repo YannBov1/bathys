@@ -52,6 +52,9 @@ func run() -> void:
 	(view.extra_sliders["time"] as HSlider).value = 1
 	check(view.gas_pressure == 0.5 and view.readout_values[2].text == "0.75 × ref.", "pressure-drop control illustrates off-gassing")
 	await capture("res://Screenshots/learning-henry-release-en.png")
+	(view.topic_section_headers["Density & buoyancy"] as Button).button_pressed = true
+	view.topic_scroll.ensure_control_visible(view.topic_buttons["density"])
+	await layout()
 	await click((view.topic_buttons["density"] as Button).get_global_rect().get_center())
 	check(view.lesson == "density" and view.extra_controls["salinity"].visible and not view.extra_controls["time"].visible, "water lesson shows temperature and salinity controls")
 	var fresh: Dictionary = BathysLearningModels.water_properties(20, 0)

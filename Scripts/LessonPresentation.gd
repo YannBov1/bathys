@@ -130,11 +130,20 @@ func instrument(key: String, input: HSlider, shape: String, caption: String, suf
 	else: instruments.add_child(widget)
 	widgets[key] = widget
 
-func mixture(o2: HSlider, he: HSlider) -> void:
+func mixture(o2: HSlider, he: HSlider, key: String = "mixture", caption: String = "") -> void:
 	var tank := BathysLessonGasMixture.new()
 	tank.bind(o2, he)
-	instruments.add_child(tank)
-	widgets["mixture"] = tank
+	if caption.is_empty():
+		instruments.add_child(tank)
+	else:
+		var column := VBoxContainer.new()
+		var title := BathysUiStyle.wrapped(caption, 11)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(title)
+		tank.custom_minimum_size.x = 108
+		column.add_child(tank)
+		instruments.add_child(column)
+	widgets[key] = tank
 
 func extra_parameters(inputs: Dictionary, keys: Array) -> void:
 	var styles: Dictionary = {
@@ -322,6 +331,44 @@ func sync() -> void:
 		diagram = view.diagram
 		notes(owner, [view.measurements, view.formula, view.explanation, view.assumptions])
 		hint.text = "Drag the ripple, sun or lake bed"
+	elif key == "venturi":
+		owner = host.venturi_view
+		diagram = host.venturi_diagram
+		notes(owner, host.venturi_notes)
+		hint.text = "Drag the pipe wall"
+	elif key == "repeat_dives":
+		owner = host.repeat_view["owner"]
+		var repeat: BathysRepeatDivesDiagram = host.repeat_view["diagram"]
+		diagram = repeat
+		notes(owner, host.repeat_view["notes"])
+		hint.text = host.REPEAT_DIVES["hint"]
+		mixture(repeat.oxygen[0], repeat.helium[0], "dive_1_gas", "Dive 1 gas")
+		instrument("surface_interval", repeat.interval_input, "clock", "Surface interval", "min")
+		(widgets["surface_interval"] as Control).size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		mixture(repeat.oxygen[1], repeat.helium[1], "dive_2_gas", "Dive 2 gas")
+	elif key in host.risk_views:
+		var risk: Dictionary = host.risk_views[key]
+		owner = risk["owner"]
+		diagram = risk["diagram"]
+		notes(owner, risk["notes"])
+		hint.text = host.RISK_LESSONS[key]["hint"]
+	elif key in host.equipment_views:
+		var equipment: Dictionary = host.equipment_views[key]
+		owner = equipment["owner"]
+		diagram = equipment["diagram"]
+		notes(owner, equipment["notes"])
+		hint.text = host.EQUIPMENT[key]["hint"]
+		if diagram is BathysRegulatorDiagram:
+			instrument("depth", (diagram as BathysRegulatorDiagram).depth_input, "depth", "Depth", "m")
+		if diagram is BathysFirstStageDiagram:
+			instrument("cylinder_pressure", (diagram as BathysFirstStageDiagram).cylinder_input, "gauge", "Cylinder pressure", "bar")
+		if diagram is BathysSpgDiagram:
+			instrument("cylinder_pressure", (diagram as BathysSpgDiagram).pressure_input, "gauge", "Cylinder pressure", "bar")
+		if diagram is BathysBcdInflatorDiagram:
+			graph_available = false
+			instrument("depth", (diagram as BathysBcdInflatorDiagram).depth_input, "depth", "Depth", "m")
+		if diagram is BathysCompressorDiagram:
+			graph_available = false
 	elif key == "buhlmann":
 		var view: BathysBuhlmannLesson = host.buhlmann_view
 		owner = view
@@ -392,8 +439,11 @@ func sync() -> void:
 	for node: Control in [actions, instruments, outcome]:
 		if node.get_parent() != owner: node.reparent(owner)
 		owner.move_child(node, diagram.get_index() + 1 + [actions, instruments, outcome].find(node))
+	if diagram is BathysRegulatorDiagram or diagram is BathysSpgDiagram or diagram is BathysBcdInflatorDiagram or diagram is BathysRepeatDivesDiagram:
+		owner.move_child(instruments, diagram.get_index())
 	chart_button.tooltip_text = "Show linked chart"
 	if key == "snell" and host.snell_mask: chart_button.tooltip_text = "Show ray paths"
+	elif key == "spg": chart_button.tooltip_text = "Show tube cross-section"
 	elif key == "density": chart_button.tooltip_text = "Compare water columns"
 	elif key == "buoyancy" and not host.buoyancy_view.at_depth: chart_button.tooltip_text = "Base angle / cylinder pressure" if host.buoyancy_view.cylinder_preset_index >= 0 else "Show displaced water"
 	elif key == "colour": chart_button.tooltip_text = "Show scattering directions" if host.optics_view.stage == 1 else "Show signal budget"
@@ -401,7 +451,7 @@ func sync() -> void:
 
 func apply_visibility() -> void:
 	if not is_instance_valid(host) or not is_instance_valid(diagram): return
-	host.intro_label.visible = note_button.button_pressed
+	host.intro_label.visible = note_button.button_pressed and not host.intro_label.text.is_empty()
 	host.source_button.visible = note_button.button_pressed and host.lesson != "colour"
 	chart_button.visible = graph_available
 	if host.lesson == "colour" and host.optics_view.stage == 0:

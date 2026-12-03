@@ -28,14 +28,39 @@ static func capture(frames: Array[Dictionary], tanks: Array[Dictionary], model: 
 		"endM": BathysPhysics.end_m(gas, ambient), "waterTempC": BathysPhysics.water_temp(env, depth),
 		"usedSurfaceL": used, "tissueN2Bar": model.n2.duplicate(), "tissueHeBar": model.he.duplicate()})
 
+static func warn_once(warnings: Dictionary, code: String, message: String, event_index: int) -> void:
+	if not warnings.has(code):
+		warnings[code] = {"message": message, "eventIndex": event_index}
+
+static func check_limits(frame: Dictionary, limits: Dictionary, warnings: Dictionary, event_index: int) -> void:
+	var pp: float = frame["ppO2Bar"]
+	var depth: float = frame["depthM"]
+	if pp < float(limits["ppO2Min"]) and not warnings.has("oxygen_low"):
+		warn_once(warnings, "oxygen_low", BathysI18n.text("ppO₂ %.2f bar at %.1f m is below the %.2f bar minimum.") % [pp, depth, limits["ppO2Min"]], event_index)
+	if pp > float(limits["ppO2WorkingMax"]) and not warnings.has("mod"):
+		warn_once(warnings, "mod", BathysI18n.text("Working MOD exceeded: ppO₂ %.2f bar at %.1f m (working limit %.2f bar).") % [pp, depth, limits["ppO2WorkingMax"]], event_index)
+	if pp > float(limits["ppO2Max"]) and not warnings.has("oxygen_high"):
+		warn_once(warnings, "oxygen_high", BathysI18n.text("ppO₂ %.2f bar at %.1f m exceeds the %.2f bar maximum.") % [pp, depth, limits["ppO2Max"]], event_index)
+	if float(frame["densityGPerL"]) > float(limits["densityMax"]) and not warnings.has("density"):
+		warn_once(warnings, "density", BathysI18n.text("Gas density %.1f g/L at %.1f m exceeds the %.1f g/L maximum.") % [frame["densityGPerL"], depth, limits["densityMax"]], event_index)
+	if float(frame["endM"]) > float(limits["endMax"]) and not warnings.has("end"):
+		warn_once(warnings, "end", BathysI18n.text("END %.1f m exceeds the %.1f m maximum.") % [frame["endM"], limits["endMax"]], event_index)
+
+static func check_reserve(tank: Dictionary, surface: float, warnings: Dictionary, event_index: int) -> void:
+	var gas: Dictionary = tank["spec"]
+	var reserve: float = gas.get("reserveGaugeBar", 0.0)
+	var code: String = "reserve:" + str(gas["id"])
+	if reserve > 0 and float(tank["absoluteBar"]) - surface <= reserve and not warnings.has(code):
+		warn_once(warnings, code, BathysI18n.text("%s has reached its reserve.") % gas.get("name", ""), event_index)
+
 static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null, cancelled: Callable = Callable()) -> Dictionary:
 	var batch_started: int = Time.get_ticks_usec()
 	var validation: String = BathysPlan.validate(plan)
 	if not validation.is_empty():
 		return {"error": validation, "frames": [], "legs": []}
 	var limits: Dictionary = BathysPlan.limits_for(plan)
-	var minimum_pp: float = float(limits["ppO2Min"])
-	var maximum_pp: float = float(limits["ppO2Max"])
+	var warnings: Dictionary = {}
+	var gas_shortage: bool = false
 	var env: Dictionary = plan["environment"] as Dictionary
 	var surface: float = BathysPhysics.surface_bar(env)
 	var tanks: Array[Dictionary] = []
@@ -58,6 +83,7 @@ static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null
 	var gf: float = float(plan.get("gfHigh", 0.85))
 	var tank_id: String = str(plan.get("initialTankId", ""))
 	capture(frames, tanks, model, env, time_s, lat, lon, depth, tank_id, gf, ndl, tts, first_stop, cns, otu, used)
+	check_limits(frames[-1], limits, warnings, 0)
 	var projection_counter: int = 0
 	for event_index: int in (plan["waypoints"] as Array).size():
 		var item: Variant = plan["waypoints"][event_index]
@@ -68,12 +94,7 @@ static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null
 		if kind == "switch":
 			var next_tank: Dictionary = tank_by_id(tanks, str(waypoint.get("tankId", "")))
 			var next_spec: Dictionary = next_tank["spec"] as Dictionary
-			var ambient: float = BathysPhysics.ambient_bar(env, depth)
-			var pp: float = float(next_spec.get("o2", 0.21)) * ambient
-			if pp < minimum_pp or pp > maximum_pp:
-				return {"error": BathysI18n.text("%s: ppO₂ %.2f bar at %.1f m is outside %.2f–%.2f.") % [waypoint.get("name", "Gas switch"), pp, depth, minimum_pp, maximum_pp], "frames": frames, "legs": legs, "eventIndex": event_index}
-			if float(next_tank["absoluteBar"]) <= maxf(ambient, float(next_spec.get("reserveGaugeBar", 0.0)) + surface):
-				return {"error": "Switched tank cannot deliver gas above its reserve.", "frames": frames, "legs": legs, "eventIndex": event_index}
+			check_reserve(next_tank, surface, warnings, event_index)
 			tank_id = str(waypoint["tankId"])
 			legs.append({"name": waypoint.get("name", "Gas switch"), "kind": "switch", "distanceM": 0.0,
 				"bearingTrueDeg": 0.0, "startDepthM": depth, "targetDepthM": depth,
@@ -86,6 +107,7 @@ static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null
 			gf = float(switched["currentGf"])
 			projection_counter = 0
 			capture(frames, tanks, model, env, time_s, lat, lon, depth, tank_id, gf, ndl, tts, first_stop, cns, otu, used)
+			check_limits(frames[-1], limits, warnings, event_index)
 			if yield_tree != null and Time.get_ticks_usec() - batch_started >= 8000:
 				await yield_tree.process_frame
 				if cancelled.is_valid() and bool(cancelled.call()):
@@ -114,9 +136,6 @@ static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null
 			"durationS": duration, "tankId": tank_id})
 		var tank: Dictionary = tank_by_id(tanks, tank_id)
 		var gas: Dictionary = tank["spec"] as Dictionary
-		var start_pp: float = float(gas.get("o2", 0.21)) * BathysPhysics.ambient_bar(env, depth)
-		if start_pp < minimum_pp or start_pp > maximum_pp:
-			return {"error": BathysI18n.text("Active gas ppO₂ is outside %.2f–%.2f bar.") % [minimum_pp, maximum_pp], "frames": frames, "legs": legs, "eventIndex": event_index}
 		var steps: int = ceili(duration)
 		for k: int in range(1, steps + 1):
 			var elapsed: float = minf(duration, k)
@@ -132,16 +151,17 @@ static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null
 			var old_ambient: float = BathysPhysics.ambient_bar(env, depth)
 			var new_ambient: float = BathysPhysics.ambient_bar(env, new_depth)
 			var pp: float = float(gas.get("o2", 0.21)) * new_ambient
-			if pp < minimum_pp or pp > maximum_pp:
-				return {"error": BathysI18n.text("%s: ppO₂ %.2f bar at %.1f m is outside %.2f–%.2f.") % [waypoint.get("name", "Waypoint"), pp, new_depth, minimum_pp, maximum_pp], "frames": frames, "legs": legs, "eventIndex": event_index}
 			var surface_l: float = float(waypoint.get("sacLPerMin", 18.0)) * (old_ambient + new_ambient) / (2.0 * surface) * dt / 60.0
 			if maxf(depth, new_depth) > 0.001:
-				var absolute: float = BathysPhysics.consume_tank(gas, float(tank["absoluteBar"]), surface_l,
+				var delivery: PackedFloat64Array = BathysPhysics.deliver_tank_gas(gas, float(tank["absoluteBar"]), surface_l,
 					new_ambient, surface, float(env.get("surfaceTempC", 18.0)))
-				if is_nan(absolute):
-					return {"error": BathysI18n.text("%s falls below its reserve.") % str(gas.get("name", "Tank")), "frames": frames, "legs": legs, "eventIndex": event_index}
-				tank["absoluteBar"] = absolute
-				used += surface_l
+				tank["absoluteBar"] = delivery[0]
+				used += delivery[1]
+				check_reserve(tank, surface, warnings, event_index)
+				var shortage_code: String = "gas:" + tank_id
+				if delivery[1] < surface_l - 1e-5 and not warnings.has(shortage_code):
+					gas_shortage = true
+					warn_once(warnings, shortage_code, BathysI18n.text("%s cannot supply the gas needed at %.1f m.") % [gas.get("name", ""), new_depth], event_index)
 			model.advance(new_ambient, dt, gas)
 			if new_depth > 0.001:
 				cns += BathysPhysics.cns_rate(pp) * dt
@@ -162,14 +182,15 @@ static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null
 				gf = float(projection["currentGf"])
 				projection_counter = 0
 			capture(frames, tanks, model, env, time_s, lat, lon, depth, tank_id, gf, ndl, tts, first_stop, cns, otu, used)
+			check_limits(frames[-1], limits, warnings, event_index)
 			if yield_tree != null and Time.get_ticks_usec() - batch_started >= 8000:
 				await yield_tree.process_frame
 				if cancelled.is_valid() and bool(cancelled.call()):
 					return {"cancelled": true}
 				batch_started = Time.get_ticks_usec()
 	if float(frames[-1]["depthM"]) < 0.01 and float(frames[-1]["ceilingM"]) > 0.01:
-		return {"error": "The route surfaces with a ceiling. Add ascent holds.", "frames": frames, "legs": legs}
-	return {"error": "", "frames": frames, "legs": legs, "durationS": time_s}
+		warn_once(warnings, "ceiling", BathysI18n.text("The route surfaces with a decompression ceiling."), legs.size() - 1)
+	return {"error": "", "frames": frames, "legs": legs, "durationS": time_s, "warnings": warnings.values(), "gasShortage": gas_shortage}
 
 static func frame_index_at(frames: Array[Dictionary], time_s: float) -> int:
 	var target: float = clampf(time_s, 0.0, float(frames[-1]["timeS"]))

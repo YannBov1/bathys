@@ -3,9 +3,139 @@ extends MarginContainer
 
 const BOYLE_SOURCE := "https://www.grc.nasa.gov/www/BGH/boyle.html"
 const SNELL_SOURCE := "https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection"
-const TOPICS := [["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"]]
-const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann"]]]
+const TOPICS := [["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
+const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
+const REGULATOR_SOURCE := "https://scubapro.johnsonoutdoors.com/sites/default/files/2022-08/SP_17642_RevM_Reg_Manual_202107_EN.pdf#page=6"
+const PHYSICS_SECTIONS := {
+	"Gases & pressure": ["boyle", "dalton", "henry", "gas_density", "ideal_gas", "real_gas"],
+	"Optics": ["snell", "colour", "caustics"],
+	"Density & buoyancy": ["density", "buoyancy"],
+	"Flow & sound": ["viscosity", "flow", "sound"],
+	"Heat & temperature": ["charles", "joule_thomson", "heat_transfer", "thermal_properties"],
+}
+const REPEAT_DIVES := {
+	"diagram": preload("res://Scripts/RepeatDivesDiagram.gd"),
+	"title": "Repeat dives",
+	"hint": "Drag the profile corners to edit. Move the marker to inspect Dive 2.",
+	"formula": "CNS remaining = previous CNS × 0.5^(surface minutes / 90)",
+	"explanation": "Each dive has its own depth, bottom time and gas. Dive 2 is identical in both comparison columns. Carryover keeps the nitrogen and oxygen exposure from Dive 1. Fresh start resets the tissues to equilibrium and the CNS index to zero. If you treat the second dive as independent, the fresh-start traces can understate both modeled exposures.",
+	"connection": "During the surface interval each tissue off-gasses at its own rate. A longer break also reduces the modeled CNS index. The dashed traces show only Dive 2 with a fresh start. The three timeline sections use separate time scales so the shorter dives stay readable.",
+	"limits": "Illustrative profiles with a fixed two-minute descent and four-minute ascent. The tissue plot shows total nitrogen plus helium in compartment 5. Amber profile values flag oxygen outside the lesson limits of 0.16–1.60 bar. The ceiling uses Bühlmann ZH-L16C at a fixed 85% gradient factor. The profile keeps drawing past any ceiling. CNS uses the app’s oxygen exposure rates and an assumed 90-minute surface half-life. These values do not predict an individual diver’s risk or establish a safe surface interval.",
+	"extra_source": ["CNS recovery model", "https://www.shearwater.com/wp-content/uploads/2019/01/Perdix-Operating-Instructions-Manual.pdf#page=24"],
+}
+const RISK_LESSONS := {
+	"altitude_dives": {
+		"diagram": preload("res://Scripts/AltitudeDiveDiagram.gd"),
+		"title": "Altitude dives",
+		"hint": "Lift the lake or move the diver",
+		"formula": "Pressure at depth = surface pressure + water pressure\n\nAscent pressure ratio = absolute pressure at depth ÷ surface pressure",
+		"explanation": "Raise the lake and compare the same depth with sea level. The water adds the same pressure in both lakes. At altitude, the lower starting pressure makes the change on ascent larger in relative terms, even though absolute pressure at depth is lower.",
+		"connection": "Both the drive up to a high lake and a climb to higher altitude after a dive change the pressure around the diver. Tissue inert gas takes time to adjust. Altitude diving also changes the reference pressure used by depth gauges and decompression models.",
+		"limits": "Standard atmosphere and fresh water at 1,000 kg/m³. Weather can change actual surface pressure. The pressure ratio illustrates the physics. Acclimatization, tissue loading and decompression schedules are outside this experiment.",
+		"extra_source": ["Standard atmosphere", "https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/earth-atmosphere-equation-metric/"],
+	},
+	"gas_redundancy": {
+		"diagram": preload("res://Scripts/GasRedundancyDiagram.gd"),
+		"title": "Thirds & gas redundancy",
+		"hint": "Move the team. Try losing a supply, then add a backup.",
+		"formula": "Gas margin = usable team gas at the turn − gas required for both divers to exit",
+		"explanation": "Thirds allocate gas to the outbound leg, the return and a reserve. Drag the team to see its gas fall. Trigger a failure at the turn: Diver B loses their primary supply, then uses a separate backup if one is available. Diver A supplies any remaining shortfall for as long as their own gas lasts.",
+		"connection": "Switch on the slower exit to see how each diver’s extra demand eats into the reserve. A genuinely independent supply stays available when the primary supply fails. Two second stages fed by the same cylinder still share that cylinder’s gas. The team must be able to supply both divers through an exit. Different cylinder sizes, breathing rates or exit conditions can call for a more conservative approach.",
+		"limits": "The divers start with equal gas amounts in abstract units. The backup option splits the same total between two supplies, and the model draws from them evenly until the failure. The slower exit uses 50% more gas per diver. Real gas matching, stress, depth, ascent and decompression are outside the experiment.",
+		"extra_source": ["Team gas requirements", "https://gue.com/files/Standards_and_Procedures/GUE-Standards-v10.4.pdf#page=13"],
+	},
+}
+const EQUIPMENT := {
+	"compressor": {
+		"diagram": preload("res://Scripts/CompressorDiagram.gd"),
+		"title": "Scuba compressor",
+		"hint": "Scrub the pistons or play. Tap the fan to compare.",
+		"formula": "During a closed stroke: p V^γ = constant",
+		"explanation": "As a piston moves down, the gas left in the cylinder expands. Once cylinder pressure reaches the inlet pressure, the intake valve admits air. On the upstroke the intake valve closes and the piston compresses the trapped air. The discharge valve opens when cylinder pressure reaches the downstream pressure.",
+		"connection": "The intercooler removes heat from the first stage’s discharge before it reaches the smaller second stage. Switch the fan off to compare the inlet temperatures. The two cylinders show the first two stages of a larger breathing-air compressor.",
+		"limits": "Illustrative ideal-air model with fixed pressure ratios and receiver pressures. The crank phases and cooling strength are schematic. Filtration, final cylinder filling, and the dynamics of the valves and connecting pipes are outside the model.",
+		"extra_source": ["Breathing-air compressor example", "https://www.bauercomp.com/products/breathing-air/engine-driven"],
+	},
+	"bcd_inflator": {
+		"diagram": preload("res://Scripts/BcdInflatorDiagram.gd"),
+		"title": "BCD inflator",
+		"hint": "Change depth, then hold + or −",
+		"formula": "With both valves shut and the bladder slack: p V ≈ constant",
+		"explanation": "The inflate button opens the spring-loaded supply valve. Air from the regulator’s low-pressure hose flows into the bladder. The deflate button opens a separate path from the bladder to the vent. Releasing either button lets its spring close the valve.",
+		"connection": "At depth, higher water pressure compresses the trapped air. If the bladder is full, more air or an ascent can raise the internal pressure above the water pressure. The spring-loaded relief valve opens automatically when that difference reaches its threshold.",
+		"limits": "Isothermal model with an approximate pressure gain of one bar per ten metres. The 12 L capacity, fabric pressure and relief threshold are illustrative. Both readings are absolute pressures. This scene assumes gas can reach the vents.",
+	},
+	"spg": {
+		"diagram": preload("res://Scripts/SpgDiagram.gd"),
+		"title": "SPG & Bourdon tube",
+		"hint": "Turn the cylinder dial and follow the tube tip",
+		"formula": "Pressure difference = pressure inside the tube − pressure in the case",
+		"explanation": "The high-pressure hose feeds the fixed end of the hollow tube. As the pressure increases, the oval cross-section rounds out and the curved tube straightens slightly. Its sealed tip pulls the link, swinging the toothed sector. The sector turns the smaller pinion and the needle on its shaft. Lowering pressure lets the tube spring back.",
+		"connection": "An SPG is a submersible pressure gauge. The cutaway uses the classic curved tube and gear arrangement. Actual high-pressure SPGs may use a spiral, helical or other tube geometry.",
+		"limits": "The cutaway exaggerates the motion and uses an illustrative 0–300 bar scale. The link keeps its length and the gear ratio sets the needle rotation. The model omits damping, friction and calibration tolerances.",
+		"extra_source": ["Scuba gauge example", "https://www.wika.com/media/Data-sheets/Pressure/Pressure-gauges/ds_pm0231_en_co.pdf"],
+	},
+	"first_stage": {
+		"diagram": preload("res://Scripts/FirstStageDiagram.gd"),
+		"title": "Regulator first stage",
+		"hint": "Move the diver, turn the dial or scrub the breath",
+		"formula": "Hose pressure = ambient pressure + intermediate pressure above ambient",
+		"explanation": "Inhalation draws gas from the hose. As hose pressure dips, water pressure and the main spring move the diaphragm inward. The pin unseats the high-pressure valve. Gas enters the hose, and when demand ends the recovered pressure lets the valve close.",
+		"connection": "Move deeper and compare the absolute hose and water pressures. The hose follows the ambient pressure so it can feed the second stage. Change cylinder pressure to see why the outlet of this balanced design stays near the same pressure at the same depth.",
+		"limits": "Simplified balanced diaphragm design. A nominal 9.5 bar above ambient and the small breathing-related pressure drop are illustrative. The chart shows absolute pressures. The cutaway exaggerates the travel of the parts and omits low-supply behaviour.",
+	},
+	"second_stage": {
+		"diagram": preload("res://Scripts/SecondStageDiagram.gd"),
+		"title": "Regulator second stage",
+		"hint": "Scrub a breath or hold the purge button",
+		"formula": "Pressure difference = case pressure − ambient pressure",
+		"explanation": "On inhalation, pressure inside the case falls slightly below the surrounding water pressure. The diaphragm pushes the lever, opening the spring-loaded demand valve. As the pressure difference falls back toward zero, the spring reseats the valve.",
+		"connection": "On exhalation the case pressure rises above ambient and opens a separate one-way exhaust flap. The inlet stays shut. The dashed lines mark the two breathing thresholds. Pressing purge mechanically pushes the diaphragm inward; the incoming air then pushes water out through the exhaust. Use the droplet button to refill the case.",
+		"limits": "Illustrative demand valve with a scripted breath cycle. Depth shifts the absolute case and water pressures together. The pressure differences and part travel are illustrative. This model omits Venturi assistance, diaphragm orientation and the effect of flow on breathing effort.",
+	},
+	"diaphragm": {
+		"diagram": preload("res://Scripts/DiaphragmDiagram.gd"),
+		"title": "Pressure differences, diaphragms & springs",
+		"hint": "Move either pressure grip or stiffen the spring",
+		"formula": "F = (pL − pR) A\n\nx = F / k",
+		"explanation": "The diaphragm moves towards the lower pressure. At equal pressures the forces cancel. Increasing the spring stiffness reduces the movement for the same pressure difference. At a travel stop, the housing carries the remaining load.",
+		"connection": "A first stage senses intermediate pressure relative to the surrounding water. A second stage responds to a small difference across its diaphragm. An SPG measures cylinder pressure above its reference. The same idea of comparing two pressures applies to all three.",
+		"limits": "The two chamber values are absolute pressures. This model uses a 1,000 mm² effective area, a linear centring spring and hard travel stops. It omits gas flow, friction and regulator valve feedback.",
+		"extra_source": ["Pressure and force ↗", "https://openstax.org/books/university-physics-volume-1/pages/14-1-fluids-density-and-pressure"],
+	},
+	"restriction": {
+		"diagram": preload("res://Scripts/RestrictionDiagram.gd"),
+		"title": "Flow restrictions & check valves",
+		"hint": "Drag the opening or backpressure grip",
+		"formula": "Flow through an orifice: Q = C A √(2 Δp / ρ)",
+		"explanation": "A smaller opening passes less flow. Raise backpressure above supply pressure to reverse the flow through an open restriction. With the check valve in place, reverse flow stops. Forward flow starts once supply exceeds backpressure by more than the cracking pressure.",
+		"connection": "The openings in inflator and purge valves limit flow. Check valves in a piston compressor open during the appropriate part of each stroke and block flow in the other direction.",
+		"limits": "Steady, incompressible water with fixed supply pressure, a discharge coefficient of 0.62 and an ideal check valve modelled with a 2 kPa cracking threshold. Real gas flow can also depend on density changes and can choke.",
+		"extra_source": ["Check valve reference ↗", "https://www.swagelok.com/downloads/webcatalogs/EN/MS-13-226.pdf"],
+	},
+	"compression": {
+		"diagram": preload("res://Scripts/CompressionDiagram.gd"),
+		"title": "Compression & heat",
+		"hint": "Push the piston, then let the gas cool",
+		"formula": "Fast stroke: p V^γ = constant\n\nAt room temperature: p V = constant",
+		"explanation": "Pushing the piston does work on the gas. During a fast stroke, its temperature and pressure rise. Release the piston and it stays in place: heat leaves the gas and pressure drops while the volume stays fixed. The warmer and cooler paths are both shown on the chart.",
+		"connection": "Compressors can split a large pressure rise into stages and cool the gas between them. After a warm fill, a rigid cylinder can show a lower pressure once the gas cools, even with the same amount of gas inside.",
+		"limits": "A sealed 1 L ideal air sample starts at 20 °C and 1 bar absolute. Piston motion is modelled as reversible and adiabatic (γ = 1.4). With the piston still, the gas returns exponentially to room temperature. The animation uses an illustrative cooling time.",
+	},
+}
 const SOURCES := {
+	"altitude_dives": "https://dan.org/alert-diver/article/altitude-and-decompression-sickness/",
+	"gas_redundancy": "https://dan.org/alert-diver/article/dive-safety-its-no-accident/",
+	"repeat_dives": "https://dan.org/health-medicine/health-resource/dive-medical-reference-books/decompression-sickness/use-of-dive-computers/",
+	"compressor": "https://www.atlascopco.com/content/dam/brands/ABAC/manuals/ABAC%20TECH_ATH_2-20_Instruction_Book_EN_Robassomero_2920721420.pdf#page=18",
+	"bcd_inflator": "https://scubapro.johnsonoutdoors.com/sites/default/files/2022-09/sp_stek_manual_en.pdf#page=34",
+	"spg": "https://www.wika.com/media/Technical-information/English/ds_in0001_en_co.pdf",
+	"first_stage": REGULATOR_SOURCE,
+	"second_stage": "https://patents.google.com/patent/US5035238A/en",
+	"diaphragm": "https://openstax.org/books/university-physics-volume-1/pages/12-4-elasticity-and-plasticity",
+	"restriction": "https://www.usbr.gov/tsc/techreferences/mands/wmm/chap09_05.html",
+	"compression": "https://openstax.org/books/university-physics-volume-2/pages/3-6-adiabatic-processes-for-an-ideal-gas",
+	"venturi": "https://openstax.org/books/university-physics-volume-1/pages/14-6-bernoullis-equation",
 	"caustics": "https://graphics.stanford.edu/~renng/class/cs348b/",
 	"viscosity": "https://www.grc.nasa.gov/WWW/winddocs/user/keywords/viscosity.html",
 	"flow": "https://openstax.org/books/university-physics-volume-1/pages/14-7-viscosity-and-turbulence",
@@ -55,6 +185,12 @@ var buoyancy_view: BathysBuoyancyLesson
 var breathing_view: BathysBreathingLessons
 var buhlmann_view: BathysBuhlmannLesson
 var caustics_view: BathysCausticsLesson
+var venturi_view: VBoxContainer
+var venturi_diagram: BathysLessonDiagram
+var venturi_notes: Array[Control] = []
+var equipment_views: Dictionary = {}
+var repeat_view: Dictionary
+var risk_views: Dictionary = {}
 var standard_sections: Array[Control] = []
 var lesson: String = "boyle"
 var depth_m: float = 10.0
@@ -63,6 +199,8 @@ var from_water: bool = false
 var layout: BoxContainer
 var navigation: PanelContainer
 var topic_buttons: Dictionary = {}
+var topic_section_headers: Dictionary = {}
+var topic_sections: Dictionary = {}
 var title_label: Label
 var intro_label: Label
 var diagram: BathysScienceLessonDiagram
@@ -113,27 +251,26 @@ func _ready() -> void:
 		var caption: Label = BathysUiStyle.wrapped(str(category[0]), 12, BathysUiStyle.AQUA)
 		caption.name = "Category_" + str(category[0]).replace(" ", "_")
 		topic_stack.add_child(caption)
-		topic_picker.add_separator(str(category[0]))
-		topic_picker.set_item_id(topic_picker.item_count - 1, -100 - topic_picker.item_count)
-		for key: String in category[1]:
-			var topic_index: int = -1
-			for index: int in TOPICS.size():
-				if str(TOPICS[index][0]) == key: topic_index = index
-			var button := Button.new()
-			button.name = "Topic_" + key
-			button.text = str(TOPICS[topic_index][1])
-			if key in BathysTransportLessons.KINDS:
-				button.clip_text = true
-				button.tooltip_text = button.text
-			button.icon = load("res://Assets/Icons/law-" + key + ".svg")
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.custom_minimum_size.y = 45
-			button.toggle_mode = true
-			button.button_group = group
-			button.pressed.connect(select_lesson.bind(key))
-			topic_stack.add_child(button)
-			topic_buttons[key] = button
-			topic_picker.add_icon_item(button.icon, button.text, topic_index)
+		if str(category[0]) == "Physics of diving":
+			for section: String in PHYSICS_SECTIONS:
+				var header := Button.new()
+				header.text = section
+				header.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				header.toggle_mode = true
+				header.custom_minimum_size.y = 36
+				topic_stack.add_child(header)
+				var block := VBoxContainer.new()
+				block.add_theme_constant_override("separation", 6)
+				topic_stack.add_child(block)
+				header.toggled.connect(func(open: bool) -> void:
+					set_topic_section_open(header, block, open))
+				set_topic_section_open(header, block, false)
+				topic_section_headers[section] = header
+				add_topic_group(section, PHYSICS_SECTIONS[section], block, group)
+				for key: String in PHYSICS_SECTIONS[section]:
+					topic_sections[key] = header
+		else:
+			add_topic_group(category[0], category[1], topic_stack, group)
 	lesson_scroll = ScrollContainer.new()
 	lesson_scroll.name = "LessonContentScroll"
 	lesson_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -153,6 +290,10 @@ func _ready() -> void:
 	caustics_view = BathysCausticsLesson.new()
 	caustics_view.hide()
 	body.add_child(caustics_view)
+	build_venturi(body)
+	for key: String in EQUIPMENT: equipment_views[key] = build_spec_lesson(body, EQUIPMENT[key])
+	repeat_view = build_spec_lesson(body, REPEAT_DIVES)
+	for key: String in RISK_LESSONS: risk_views[key] = build_spec_lesson(body, RISK_LESSONS[key])
 	buhlmann_view = BathysBuhlmannLesson.new()
 	buhlmann_view.hide()
 	body.add_child(buhlmann_view)
@@ -312,6 +453,73 @@ func _ready() -> void:
 	select_lesson("boyle")
 	call_deferred("adapt_layout")
 
+func set_topic_section_open(header: Button, block: VBoxContainer, open: bool) -> void:
+	block.visible = open
+	header.icon = preload("res://Assets/Icons/section-down.svg") if open else preload("res://Assets/Icons/section-right.svg")
+
+func add_topic_group(caption: String, keys: Array, parent: VBoxContainer, group: ButtonGroup) -> void:
+	topic_picker.add_separator(caption)
+	topic_picker.set_item_id(topic_picker.item_count - 1, -100 - topic_picker.item_count)
+	for key: String in keys:
+		var topic_index: int = -1
+		for index: int in TOPICS.size():
+			if str(TOPICS[index][0]) == key: topic_index = index
+		var button := Button.new()
+		button.name = "Topic_" + key
+		button.text = str(TOPICS[topic_index][1])
+		button.clip_text = true
+		button.tooltip_text = button.text
+		button.icon = load("res://Assets/Icons/law-" + key + ".svg")
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.custom_minimum_size.y = 45
+		button.toggle_mode = true
+		button.button_group = group
+		button.pressed.connect(select_lesson.bind(key))
+		parent.add_child(button)
+		topic_buttons[key] = button
+		topic_picker.add_icon_item(button.icon, button.text, topic_index)
+
+func build_venturi(body: VBoxContainer) -> void:
+	venturi_view = VBoxContainer.new()
+	venturi_view.hide()
+	body.add_child(venturi_view)
+	venturi_diagram = preload("res://Scripts/VenturiDiagram.gd").new()
+	venturi_view.add_child(venturi_diagram)
+	venturi_notes.append(BathysUiStyle.wrapped("A₁v₁ = A₂v₂     p₁ + ½ρv₁² = p₂ + ½ρv₂²", 15, BathysUiStyle.AQUA))
+	venturi_notes.append(BathysUiStyle.wrapped("At fixed flow, water speeds up in the narrow throat. Its static pressure falls, so the water column above the throat is shorter. The pressure recovers as the pipe widens in this ideal model.", 13))
+	venturi_notes.append(BathysUiStyle.wrapped("In some second stages, a directed air jet lowers the pressure near the diaphragm after the demand valve opens. This helps hold the valve open during inhalation. The water experiment shows the pressure–speed relationship. A real regulator uses a gas jet and depends on its valve and flow geometry.", 13))
+	venturi_notes.append(BathysUiStyle.wrapped("Model: steady incompressible water in a horizontal pipe with a circular cross-section, fixed inlet flow and no friction. The manometers show static gauge pressure. Real pressure recovery is incomplete.", 11))
+	var regulator_source := LinkButton.new()
+	regulator_source.text = "Second-stage example ↗"
+	regulator_source.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	regulator_source.pressed.connect(func() -> void:
+		OS.shell_open("https://scubapro.johnsonoutdoors.com/sites/default/files/scp_productmanual_regulator_vL2020-07_en.pdf"))
+	venturi_notes.append(regulator_source)
+	for note: Control in venturi_notes: venturi_view.add_child(note)
+
+func build_spec_lesson(body: VBoxContainer, spec: Dictionary) -> Dictionary:
+	var owner := VBoxContainer.new()
+	owner.hide()
+	body.add_child(owner)
+	var scene: BathysLessonDiagram = spec["diagram"].new()
+	owner.add_child(scene)
+	var notes: Array[Control] = [
+		BathysUiStyle.wrapped(spec["formula"], 14, BathysUiStyle.AQUA),
+		BathysUiStyle.wrapped(spec["explanation"], 13),
+		BathysUiStyle.wrapped(spec["connection"], 13),
+		BathysUiStyle.wrapped(spec["limits"], 11),
+	]
+	if spec.has("extra_source"):
+		var source: Array = spec["extra_source"]
+		var link := LinkButton.new()
+		link.text = source[0]
+		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		link.pressed.connect(func() -> void: OS.shell_open(source[1]))
+		notes.append(link)
+	for note: Control in notes: owner.add_child(note)
+	return {"owner": owner, "diagram": scene, "notes": notes}
+
+
 func add_extra_slider(parent: Node, key: String, caption: String, maximum: float, step_size: float, callback: Callable) -> void:
 	var block := VBoxContainer.new()
 	block.add_theme_constant_override("separation", 2)
@@ -377,24 +585,30 @@ func select_lesson(key: String) -> void:
 	if key not in SOURCES:
 		return
 	lesson = key
+	if topic_sections.has(key):
+		(topic_sections[key] as Button).button_pressed = true
 	source_button.visible = lesson != "colour"
 	lesson_scroll.set_deferred("scroll_vertical", 0)
 	transport_view.visible = lesson in BathysTransportLessons.KINDS
 	caustics_view.visible = lesson == "caustics"
+	venturi_view.visible = lesson == "venturi"
+	(repeat_view["owner"] as Control).visible = lesson == "repeat_dives"
+	for topic: String in risk_views: risk_views[topic]["owner"].visible = topic == lesson
+	for topic: String in equipment_views: equipment_views[topic]["owner"].visible = topic == lesson
 	buhlmann_view.visible = lesson == "buhlmann"
 	buoyancy_view.visible = lesson == "buoyancy"
 	optics_view.visible = lesson == "colour"
 	thermal_view.visible = lesson in BathysThermalLessons.KINDS
 	exchange_view.visible = lesson == "fick"
 	breathing_view.visible = lesson in ["oxygen", "narcosis", "gas_density"]
-	for section: Control in standard_sections:
-		section.visible = lesson not in BathysTransportLessons.KINDS and lesson not in ["caustics", "buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]
+	var uses_standard: bool = lesson not in EQUIPMENT and lesson not in RISK_LESSONS and lesson not in BathysTransportLessons.KINDS and lesson not in ["repeat_dives", "caustics", "venturi", "buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]
+	for section: Control in standard_sections: section.visible = uses_standard
 	sync_snell_sections()
 	for index: int in TOPICS.size():
 		if str(TOPICS[index][0]) == lesson: topic_picker.select(topic_picker.get_item_index(index))
 	for topic: String in topic_buttons:
 		(topic_buttons[topic] as Button).set_pressed_no_signal(topic == lesson)
-	if lesson in BathysTransportLessons.KINDS or lesson in ["caustics", "buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]:
+	if not uses_standard:
 		if lesson in BathysTransportLessons.KINDS: transport_view.activate(lesson)
 		if lesson in ["oxygen", "narcosis", "gas_density"]: breathing_view.set_lesson(lesson)
 		if lesson == "colour": optics_view.activate()
@@ -408,8 +622,6 @@ func select_lesson(key: String) -> void:
 	slider.set_block_signals(false)
 	presets.visible = lesson == "boyle"
 	direction_picker.get_parent().visible = lesson == "snell"
-	for index: int in TOPICS.size():
-		if str(TOPICS[index][0]) == lesson: topic_picker.select(topic_picker.get_item_index(index))
 	for control_key: String in extra_controls:
 		(extra_controls[control_key] as Control).visible = control_key in {"boyle": [], "snell": [], "dalton": ["oxygen", "helium", "mixtures"], "henry": ["time", "pressure_steps"], "density": ["salinity", "waters"]}[lesson]
 	readout_values[3].get_parent().get_parent().visible = lesson == "dalton"
@@ -434,6 +646,22 @@ func sync_snell_sections() -> void:
 		for section: Control in standard_sections: section.visible = not snell_mask
 
 func update_values() -> void:
+	if lesson in RISK_LESSONS:
+		title_label.text = RISK_LESSONS[lesson]["title"]
+		intro_label.text = ""
+		return
+	if lesson == "repeat_dives":
+		title_label.text = REPEAT_DIVES["title"]
+		intro_label.text = ""
+		return
+	if lesson in EQUIPMENT:
+		title_label.text = EQUIPMENT[lesson]["title"]
+		intro_label.text = ""
+		return
+	if lesson == "venturi":
+		title_label.text = "Venturi effect"
+		intro_label.text = "Narrow the pipe and watch how the flow speed and static pressure change together."
+		return
 	if lesson == "caustics":
 		title_label.text = "Water caustics"
 		intro_label.text = "Follow sunlight through ripples. Change the surface and depth, then watch light collect into moving bright patches."

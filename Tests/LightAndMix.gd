@@ -4,12 +4,21 @@ func capture(path: String) -> void:
 	await create_timer(0.25).timeout
 	await super.capture(path)
 
-func statistics(field: PackedFloat64Array) -> Vector2:
-	var mean: float = 0
-	for value: float in field: mean += value / field.size()
-	var variance: float = 0
-	for value: float in field: variance += pow(value - mean, 2) / field.size()
-	return Vector2(mean, sqrt(variance) / mean)
+func pattern_stats(diagram: BathysCausticsDiagram) -> Vector3:
+	var field: Image = diagram.floor_view.get_texture().get_image()
+	var sum: float = 0
+	var sum_squares: float = 0
+	var colour_spread: float = 0
+	var count: int = 0
+	for y: int in range(10, field.get_height() - 10, 3):
+		for x: int in range(10, field.get_width() - 10, 3):
+			var pixel: Color = field.get_pixel(x, y)
+			sum += pixel.g
+			sum_squares += pixel.g * pixel.g
+			colour_spread += absf(pixel.r - pixel.b)
+			count += 1
+	var mean: float = sum / count
+	return Vector3(mean, sqrt(maxf(0, sum_squares / count - mean * mean)), colour_spread / count)
 
 func run() -> void:
 	var p: Dictionary = {"amplitude": 0.0, "wavelength": 1.5, "depth": 2.0, "sun": 25.0, "phase": 0.0}
@@ -17,13 +26,20 @@ func run() -> void:
 	near(ray["direction"].length(), 1, 1e-10, "refracted ray is normalized")
 	near(ray["direction"].x, sin(deg_to_rad(25)) / 1.333, 1e-7, "flat-surface caustics model obeys Snell refraction")
 	near(ray["floor"].y, -2, 1e-10, "ray reaches the chosen bed depth")
+	var red_ray: Dictionary = BathysCausticsModel.trace(0, 0, p, BathysCausticsModel.water_index(7, 1))
+	var blue_ray: Dictionary = BathysCausticsModel.trace(0, 0, p, BathysCausticsModel.water_index(1, 1))
+	check(blue_ray["direction"].x < red_ray["direction"].x, "shorter wavelengths bend more towards the normal")
+	check(BathysCausticsModel.water_index(2, 0) == BathysCausticsModel.water_index(0, 0), "white-light mode traces one refractive index")
+	var spectrum: PackedFloat32Array = BathysCausticsModel.spectrum_bed_x(ray, p["depth"], 1)
+	var enhanced: PackedFloat32Array = BathysCausticsModel.spectrum_bed_x(ray, p["depth"], 8)
+	check(spectrum.size() == BathysCausticsDiagram.SPECTRUM.size(), "every displayed spectral colour has a traced wavelength")
+	for i: int in range(1, spectrum.size()):
+		check(spectrum[i] > spectrum[i - 1], "oblique flat-water hits are ordered violet to red")
+	check(enhanced[-1] - enhanced[0] > spectrum[-1] - spectrum[0], "enhanced dispersion widens the fan")
 	p["sun"] = 0
-	var flat: Vector2 = statistics(BathysCausticsModel.irradiance(p))
-	p["amplitude"] = 0.06
-	var waves: Vector2 = statistics(BathysCausticsModel.irradiance(p))
-	print("CAUSTIC flat ", flat, " waves ", waves)
-	check(flat.y < 0.08 and waves.y > flat.y + 0.1, "ripples concentrate rays while a flat surface stays nearly uniform")
-	near(waves.x, 1, 0.06, "interior receiving area retains mean incident power")
+	var normal_ray: Dictionary = BathysCausticsModel.trace(0, 0, p)
+	for hit: float in BathysCausticsModel.spectrum_bed_x(normal_ray, p["depth"], 8):
+		near(hit, 0, 1e-8, "colours coincide at normal incidence")
 	var optics := BathysUnderwaterOptics.new()
 	var op: Dictionary = {"water": 2, "depth": 3.0, "range": 2.0, "torch": false}
 	var red: Dictionary = optics.scene_rays(op, 2)
@@ -83,6 +99,30 @@ func run() -> void:
 	await capture("res://Screenshots/caustics-flat-en.png")
 	caustics.flat_button.pressed.emit()
 	await capture("res://Screenshots/caustics-ripples-en.png")
+	if "--visual" in OS.get_cmdline_user_args():
+		var white_stats: Vector3 = pattern_stats(caustics.diagram)
+		check(white_stats.y > 0.04 and white_stats.z < 0.001, "floor renderer concentrates white light into neutral filaments")
+		caustics.dispersion_picker.select(1)
+		caustics.dispersion_picker.item_selected.emit(1)
+		await capture("res://Screenshots/caustics-natural-en.png")
+		var natural_stats: Vector3 = pattern_stats(caustics.diagram)
+		caustics.dispersion_picker.select(2)
+		caustics.dispersion_picker.item_selected.emit(2)
+		await capture("res://Screenshots/caustics-fringes-en.png")
+		var enhanced_stats: Vector3 = pattern_stats(caustics.diagram)
+		var active_spectral_passes: int = 0
+		var white_balance := Vector3.ZERO
+		for i: int in caustics.diagram.spectral_weights.size():
+			white_balance += caustics.diagram.spectral_weights[i]
+			if caustics.diagram.projections[i].visible: active_spectral_passes += 1
+		check(active_spectral_passes == spectrum.size() and white_balance.is_equal_approx(Vector3.ONE), "overhead projects each wavelength with neutral summed light")
+		check(natural_stats.z > white_stats.z + 0.002 and enhanced_stats.z > natural_stats.z, "dispersion separates the rendered colour bands, with stronger demonstration fringes")
+		caustics.flat_button.pressed.emit()
+		await capture("res://Screenshots/caustics-flat-fringes-en.png")
+		var flat_stats: Vector3 = pattern_stats(caustics.diagram)
+		check(flat_stats.x > 0.06 and flat_stats.y < 0.005 and flat_stats.z < 0.005, "flat water stays uniformly lit even with dispersion enabled")
+		caustics.flat_button.pressed.emit()
+
 	view.select_lesson("colour")
 	await layout()
 	var colour: BathysOpticsLesson = view.optics_view
@@ -124,16 +164,52 @@ func run() -> void:
 	await layout()
 	check(lesson.state["model"].he[0] > 0 and lesson.state["ceiling_m"] >= 0, "ascent preview includes helium in the mixed-gas ceiling")
 	await capture("res://Screenshots/buhlmann-trimix-ascent-en.png")
+	view.select_lesson("venturi")
+	await layout()
+	var venturi: BathysVenturiDiagram = view.venturi_diagram
+	var original: float = venturi.throat_ratio
+	var original_pressure: float = BathysVenturiDiagram.static_pressure(BathysVenturiDiagram.flow_speed(original))
+	check(venturi.is_visible_in_tree() and venturi.comparison_visible, "equipment lesson opens with its linked chart")
+	start = venturi.global_position + venturi.handle()
+	await touch(0, true, start)
+	await move_touch(0, start - Vector2(0, 4))
+	await touch(0, false, start - Vector2(0, 4))
+	check(venturi.throat_ratio < original and not venturi.dragging, "touch narrows the Venturi throat and releases")
+	check(BathysVenturiDiagram.static_pressure(BathysVenturiDiagram.flow_speed(venturi.throat_ratio)) < original_pressure, "narrower throat has lower static pressure")
+	venturi.grab_focus()
+	var down := InputEventKey.new()
+	down.keycode = KEY_DOWN
+	down.pressed = true
+	var narrow: float = venturi.throat_ratio
+	Input.parse_input_event(down)
+	await layout()
+	check(venturi.throat_ratio > narrow, "keyboard opens the Venturi throat")
+	view.presentation.chart_button.button_pressed = false
+	await layout()
+	check(not venturi.comparison_visible, "chart toggle leaves the flow scene operable")
+	view.presentation.chart_button.button_pressed = true
+	await capture("res://Screenshots/venturi-en.png")
 	root.get_node("I18n").set_language("fr", false)
 	root.size = Vector2i(390, 900)
+	check(TranslationServer.translate("Turtle") == "Tortue", "Turtle has a French map label")
 	for topic: String in ["caustics", "colour", "buhlmann"]:
 		view.select_lesson(topic)
 		await layout()
 		check(view.get_combined_minimum_size().x <= 390, "French phone layout fits: " + topic)
+		if topic == "caustics":
+			caustics.dispersion_picker.select(1)
+			caustics.dispersion_picker.item_selected.emit(1)
+			await layout()
+			check(caustics.diagram.panel(0).end.y <= caustics.diagram.panel(1).position.y, "phone stacks the spectrum detail above the floor view")
+			check(TranslationServer.translate("Wavelength split (magnified)") == "Dispersion (agrandie)", "spectrum detail label is translated")
 		await capture("res://Screenshots/new-light-" + topic + "-fr-phone.png")
 	view.lesson_scroll.ensure_control_visible(view.presentation.widgets["mixture"])
 	await layout()
 	await capture("res://Screenshots/buhlmann-mixture-fr-phone.png")
+	view.select_lesson("venturi")
+	await layout()
+	check(view.get_combined_minimum_size().x <= 390 and TranslationServer.translate("Scuba equipment") == "Matériel de plongée", "French equipment lesson fits a phone")
+	await capture("res://Screenshots/venturi-fr-phone.png")
 	check(JSON.stringify(app.plan) == before and app.undo_stack.size() == history, "new teaching interactions preserve the dive scenario and history")
 	root.get_node("I18n").set_language("en", false)
 	app.queue_free()

@@ -81,10 +81,13 @@ const GPX_PICKER_SCRIPT := """
 """
 var left_divider: BathysPanelDivider
 var right_divider: BathysPanelDivider
-var tank_panel_width: float = 275
-var route_panel_width: float = 370
-var tank_panel_height: float = 320
-var route_panel_height: float = 400
+const TANK_PANEL_DEFAULT := Vector2(275, 320)
+const ROUTE_PANEL_DEFAULT := Vector2(370, 400)
+const PHYSIOLOGY_PANEL_DEFAULT := 200.0
+var tank_panel_width: float = TANK_PANEL_DEFAULT.x
+var route_panel_width: float = ROUTE_PANEL_DEFAULT.x
+var tank_panel_height: float = TANK_PANEL_DEFAULT.y
+var route_panel_height: float = ROUTE_PANEL_DEFAULT.y
 var panel_drag_origin: Vector2 = Vector2.ZERO
 var panel_drag_extent: float = 0
 var side_drag_direction: float = 1
@@ -102,13 +105,14 @@ var inspection_overlay: Control
 var saved_state: String = ""
 var save_state_label: Label
 var feedback_label: Label
+var simulation_notice: Button
 var content_box: BoxContainer
 var header_box: HFlowContainer
 var phone_form_sizes: bool = false
 var bottom_panel: PanelContainer
 var bottom_divider: BathysPanelDivider
 var physiology_scroll: ScrollContainer
-var physiology_panel_height: float = 200
+var physiology_panel_height: float = PHYSIOLOGY_PANEL_DEFAULT
 var physiology_collapsed: bool = true
 var physiology_drag_origin: Vector2 = Vector2.ZERO
 var physiology_drag_height: float = 0
@@ -367,6 +371,10 @@ func build_ui() -> void:
 	var settings_button: Button = icon_button("settings", "Settings", open_settings)
 	heading.add_child(settings_button)
 	planning_header_controls.append(settings_button)
+	var reset_button := icon_button("reset_workspace", "Reset workspace view", reset_workspace)
+	reset_button.name = "ResetWorkspace"
+	heading.add_child(reset_button)
+	planning_header_controls.append(reset_button)
 	language_button = icon_button("flag-" + I18n.language, "Language: English", show_language_menu)
 	language_button.name = "LanguageSelector"
 	heading.add_child(language_button)
@@ -435,12 +443,24 @@ func build_ui() -> void:
 	notice_layer.offset_bottom = -12
 	notice_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view_container.add_child(notice_layer)
+	var notices := VBoxContainer.new()
+	notices.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	notice_layer.add_child(notices)
+	simulation_notice = make_button("", show_simulation_details)
+	simulation_notice.name = "SimulationNotice"
+	simulation_notice.tooltip_text = "Show simulation details"
+	simulation_notice.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	simulation_notice.add_theme_font_size_override("font_size", 12)
+	simulation_notice.add_theme_color_override("font_color", AMBER)
+	simulation_notice.add_theme_stylebox_override("normal", BathysUiStyle.box(BG, AMBER, 7, 7))
+	notices.add_child(simulation_notice)
+	simulation_notice.hide()
 	map_notice = BathysUiStyle.wrapped("", 12, BathysUiStyle.TEXT)
 	map_notice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_notice.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	map_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	map_notice.add_theme_stylebox_override("normal", BathysUiStyle.box(BathysUiStyle.BG, BathysUiStyle.EDGE, 7, 7))
-	notice_layer.add_child(map_notice)
+	notices.add_child(map_notice)
 	map_notice.hide()
 	map_notice_timer = Timer.new()
 	map_notice_timer.one_shot = true
@@ -700,7 +720,7 @@ func show_3d() -> void:
 		lake.terrain_clicked.connect(on_terrain_clicked)
 		lake.pick_rejected.connect(show_map_notice)
 		view_container.add_child(lake)
-		view_container.move_child(map_notice.get_parent(), -1)
+		view_container.move_child(map_notice.get_parent().get_parent(), -1)
 		lake.load_site(site, float((plan["environment"] as Dictionary)["waterlineAltitudeNf02M"]))
 		lake.set_gpx_overlays(gpx_overlays)
 		var compass := BathysCompass.new()
@@ -728,6 +748,51 @@ func home_view() -> void:
 		lake.reset_view()
 	else:
 		map.reset_view()
+
+func reset_workspace() -> void:
+	cancel_map_navigation()
+	dismiss_inspection()
+	map_notice_timer.stop()
+	map_notice.hide()
+	if playing: toggle_play()
+	tank_panel_width = TANK_PANEL_DEFAULT.x
+	tank_panel_height = TANK_PANEL_DEFAULT.y
+	route_panel_width = ROUTE_PANEL_DEFAULT.x
+	route_panel_height = ROUTE_PANEL_DEFAULT.y
+	physiology_panel_height = PHYSIOLOGY_PANEL_DEFAULT
+	bottom_panel.custom_minimum_size.y = physiology_panel_height
+	physiology_collapsed = true
+	left_panel.hide()
+	right_panel.hide()
+	bottom_panel.hide()
+	(right_panel.get_child(0) as TabContainer).current_tab = 0
+	workspace_scroll[0] = 0
+	page_scroll.scroll_vertical = 0
+	set_bathymetry(false)
+	home_view()
+	adapt_layout()
+
+func set_simulation_feedback(caption: String, details: String) -> void:
+	feedback_label.text = details
+	feedback_label.visible = not details.is_empty()
+	simulation_notice.text = caption
+	simulation_notice.visible = feedback_label.visible
+
+func show_simulation_details() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = tr("Simulation details")
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var viewport_size: Vector2 = get_viewport_rect().size
+	scroll.custom_minimum_size = Vector2(minf(500, viewport_size.x - 44), minf(260, viewport_size.y * 0.5))
+	dialog.add_child(scroll)
+	var details: Label = BathysUiStyle.wrapped(feedback_label.text, 14)
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(details)
+	add_child(dialog)
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	dialog.popup_centered()
 
 func update_view_buttons(selected: String) -> void:
 	for mode: String in view_buttons:
@@ -1230,7 +1295,7 @@ func recompute(cooperative: bool = false, revision: int = -1) -> void:
 	play_button.icon = load("res://Assets/Icons/play.svg")
 	clear_route_simulation_highlights()
 	if not (plan["waypoints"] as Array).any(func(item: Variant) -> bool: return (item as Dictionary).get("kind", "travel") != "switch"):
-		feedback_label.visible = false
+		set_simulation_feedback("", "")
 		set_playback_available(false)
 		frames.clear()
 		legs.clear()
@@ -1274,13 +1339,14 @@ func recompute(cooperative: bool = false, revision: int = -1) -> void:
 		play_button.text = "PLAY"
 		play_button.icon = load("res://Assets/Icons/play.svg")
 		status_label.text = "Simulation needs attention"
-		feedback_label.text = tr(str(result["error"])) + tr(" Edit the route or tank settings, then the simulation will update.")
-		feedback_label.visible = true
+		var details: String = tr(str(result["error"])) + tr(" Edit the route or tank settings, then the simulation will update.")
 		selected_event = int(result.get("eventIndex", -1))
 		if selected_event >= 0:
 			var route: Array = plan["waypoints"]
-			feedback_label.text = tr("Event: %s · ") % str(route[selected_event].get("name", tr("Waypoint"))) + feedback_label.text
+			details = tr("Event: %s · ") % str(route[selected_event].get("name", tr("Waypoint"))) + details
 			expanded_routes[str(route[selected_event]["id"])] = true
+		set_simulation_feedback("Simulation unavailable", details)
+		set_playback_available(false)
 		refresh_route()
 		metric_label.text = "Simulation unavailable"
 		scrubber.set_value_no_signal(0)
@@ -1307,9 +1373,19 @@ func recompute(cooperative: bool = false, revision: int = -1) -> void:
 	playback_time = minf(playback_time, float(result["durationS"]))
 	last_shown_index = -1
 	show_frame(playback_time)
-	feedback_label.visible = false
 	set_playback_available(true)
 	status_label.text = "Simulation up to date"
+	var issue_lines := PackedStringArray()
+	var route: Array = plan["waypoints"]
+	var shortage: bool = result["gasShortage"]
+	if shortage:
+		issue_lines.append(tr("Not enough gas to complete the path. Playback after a gas shortfall assumes the selected gas remains available for the physiology model."))
+	for issue: Dictionary in result["warnings"]:
+		var index: int = int(issue["eventIndex"])
+		var where: String = tr("Event: %s · ") % str(route[index].get("name", tr("Waypoint"))) if index >= 0 and index < route.size() else ""
+		issue_lines.append(where + str(issue["message"]))
+	var caption: String = "Not enough gas to complete the path" if shortage else "Simulation warnings"
+	set_simulation_feedback(caption, "\n\n".join(issue_lines))
 	print("BATHYS_SIM_MS=", Time.get_ticks_msec() - started)
 	if OS.has_feature("web"):
 		print("BATHYS_PAGE_SIM_READY_MS=", JavaScriptBridge.eval("performance.now()", true))
@@ -2041,7 +2117,7 @@ func open_settings() -> void:
 		settings_dialog.ok_button_text = "Apply" if index == 0 else "Done"
 		settings_dialog.get_cancel_button().visible = index == 0)
 	body.add_child(make_label("GAS LIMITS", 16, AQUA))
-	body.add_child(BathysUiStyle.wrapped("Oxygen limits control simulation checks. Density and END limits control the physiology warning bands."))
+	body.add_child(BathysUiStyle.wrapped("Oxygen, density and END limits flag warnings while playback continues."))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	body.add_child(grid)

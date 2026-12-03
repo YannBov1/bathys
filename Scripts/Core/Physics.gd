@@ -114,6 +114,23 @@ static func consume_tank(tank: Dictionary, absolute_bar: float, surface_l: float
 	var minimum: float = maxf(ambient, float(tank.get("reserveGaugeBar", 50.0)) + surface)
 	if remaining < gas_density(tank, minimum, temperature) * volume - 1e-8:
 		return NAN
+	return tank_pressure_for_mass(tank, remaining, volume, temperature, minimum, absolute_bar)
+
+static func deliver_tank_gas(tank: Dictionary, absolute_bar: float, surface_l: float, ambient: float, surface: float, temperature: float) -> PackedFloat64Array:
+	# Gas at or below ambient cannot be delivered. A deeper leg cannot raise the stored pressure.
+	if ambient >= absolute_bar:
+		return PackedFloat64Array([absolute_bar, 0])
+	var volume: float = float(tank.get("volumeL", 12.0))
+	var surface_density: float = gas_density(tank, surface, temperature)
+	var stored_mass: float = gas_density(tank, absolute_bar, temperature) * volume
+	var retained_mass: float = gas_density(tank, ambient, temperature) * volume
+	var available_l: float = maxf(0, (stored_mass - retained_mass) / surface_density)
+	if surface_l >= available_l:
+		return PackedFloat64Array([ambient, available_l])
+	var pressure: float = tank_pressure_for_mass(tank, stored_mass - surface_density * surface_l, volume, temperature, ambient, absolute_bar)
+	return PackedFloat64Array([pressure, surface_l])
+
+static func tank_pressure_for_mass(tank: Dictionary, remaining: float, volume: float, temperature: float, minimum: float, absolute_bar: float) -> float:
 	var lo: float = minimum
 	var hi: float = absolute_bar
 	for i: int in 38:

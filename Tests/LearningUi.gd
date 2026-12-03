@@ -76,7 +76,7 @@ func run() -> void:
 	var paused_time: float = app.playback_time
 	check(not app.find_child("PlanName", true, false).is_visible_in_tree() and app.language_button.is_visible_in_tree(), "learning header keeps language selection and hides scenario actions")
 	var view: BathysLearningView = app.learning_view
-	check(view.topic_buttons.size() == 22 and view.lesson == "boyle", "left navigation includes all twenty-two lessons")
+	check(view.topic_buttons.size() == view.TOPICS.size() and view.lesson == "boyle", "left navigation includes every lesson")
 	view.slider.value = 0
 	check(view.readout_values[0].text == "1.00 bar" and view.readout_values[1].text == "1.00 L", "surface reference is one litre at one bar absolute")
 	view.slider.value = 10
@@ -97,8 +97,15 @@ func run() -> void:
 	check(view.depth_m > 20, "direct scene supports keyboard adjustment")
 	key.pressed = false
 	Input.parse_input_event(key)
+	var optics: Button = view.topic_section_headers["Optics"]
+	check(not view.topic_buttons["snell"].is_visible_in_tree(), "inactive physics subsection starts collapsed")
+	view.topic_scroll.ensure_control_visible(optics)
+	await layout()
+	await click(optics.get_global_rect().get_center())
 	await click((view.topic_buttons["snell"] as Button).get_global_rect().get_center())
 	check(view.lesson == "snell" and not view.presets.visible, "topic button selects optics controls")
+	optics.button_pressed = false
+	check(not view.topic_buttons["snell"].is_visible_in_tree() and view.lesson == "snell", "collapsing a section preserves the open lesson")
 	view.slider.value = 30
 	check(absf(float(BathysLessonDiagram.refraction(30, false)["angle"]) - 22.03) < 0.02, "air to water at thirty degrees refracts to about twenty-two degrees")
 	check(not bool(BathysLessonDiagram.refraction(30, false)["tir"]), "air-to-water ray is transmitted")

@@ -129,6 +129,14 @@
       "longitudeDeg": 7.33172882,
       "depthM": 30.3,
       "spreadM": 2.2
+    },
+    {
+      "id": "turtle",
+      "name": "Turtle",
+      "latitudeDeg": 46.21271026,
+      "longitudeDeg": 7.33018429,
+      "depthM": 28.5,
+      "spreadM": 1.8
     }
   ]
 }
