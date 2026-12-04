@@ -137,6 +137,7 @@ func run() -> void:
 	await capture("res://Screenshots/gpx-settings-en.png")
 	app.settings_dialog.confirmed.emit()
 	check(not app.settings_dialog.visible and app.undo_stack.size() == history_before, "Done closes map settings without applying dive parameters or adding history")
+	app.set_bathymetry(false)
 	app.map.reset_view()
 	await layout()
 	await capture("res://Screenshots/gpx-satellite-en.png")
@@ -145,7 +146,7 @@ func run() -> void:
 	await capture("res://Screenshots/gpx-bathymetry-en.png")
 	app.show_3d()
 	await layout()
-	check(app.lake.gpx_root.get_child_count() == app.gpx_overlays.size(), "lazy 3D view receives all overlays")
+	check(app.lake.gpx_root.get_child_count() == app.gpx_overlays.size(), "3D view receives all overlays")
 	var target: Vector3 = app.lake.target
 	var distance: float = app.lake.distance
 	app.set_gpx_visible(0, false)

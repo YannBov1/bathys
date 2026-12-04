@@ -223,6 +223,11 @@ func sync() -> void:
 	output_caption = null
 	graph_available = true
 	var key: String = host.lesson
+	toolbar.visible = key != host.SCENARIO
+	if key == host.SCENARIO:
+		for node: Control in [range_dock, actions, instruments, outcome]: node.hide()
+		apply_visibility()
+		return
 	var owner: Control = body
 	if key in ["boyle", "snell", "dalton", "henry", "density"] and not (key == "snell" and host.snell_mask):
 		diagram = host.diagram
@@ -450,6 +455,10 @@ func sync() -> void:
 	apply_visibility()
 
 func apply_visibility() -> void:
+	if is_instance_valid(host) and host.lesson == host.SCENARIO:
+		host.intro_label.hide()
+		host.source_button.hide()
+		return
 	if not is_instance_valid(host) or not is_instance_valid(diagram): return
 	host.intro_label.visible = note_button.button_pressed and not host.intro_label.text.is_empty()
 	host.source_button.visible = note_button.button_pressed and host.lesson != "colour"

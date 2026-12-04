@@ -20,6 +20,7 @@ func run() -> void:
 	var app: Control = load("res://Main.tscn").instantiate() as Control
 	root.add_child(app)
 	app.acknowledge_educational_use()
+	check(app.view_3d and app.lake.visible and not app.map.visible and app.view_buttons["3D"].button_pressed, "the workspace opens with 3D selected")
 	app.plan = BathysPlan.example(app.site)
 	app.refresh_all()
 	app.request_simulation()
@@ -47,9 +48,10 @@ func run() -> void:
 	var ndl: BathysMetricGraph = app.graphs[2]
 	check(ndl.value_at({"depthM": 0.0, "ndlS": 900.0}) == null, "NDL is unavailable at surface")
 	check(is_equal_approx(float(ndl.value_at({"depthM": 10.0, "ndlS": null})), 99.0), "unbounded NDL follows reference chart convention")
-	app.show_3d()
 	app.set_bathymetry(true)
 	check(app.map.visible and not app.lake.visible, "2D switching hides the 3D scene")
+	app.set_bathymetry(false)
+	check(app.map.visible and not app.map.show_bathymetry and app.view_buttons["SATELLITE"].button_pressed, "satellite view remains selectable")
 	app.show_3d()
 	check(app.lake.visible and not app.map.visible, "3D switching restores terrain")
 	check(not app.has_method("edit_fields"), "dialog editor path is removed")

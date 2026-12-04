@@ -76,15 +76,17 @@ func run() -> void:
 	app.toggle_side_panel(true)
 	app.toggle_side_panel(false)
 	app.resize_physiology_panel(300)
+	var default_target: Vector3 = app.lake.target
+	var default_distance: float = app.lake.distance
+	app.lake.pan_pixels(Vector2(30, 40))
+	app.lake.zoom_by(1.4)
 	app.set_bathymetry(true)
-	app.map.pan = Vector2(30, 40)
-	app.map.magnification = 1.4
 	var plan_before: String = JSON.stringify(app.plan)
 	var reset: Button = app.find_child("ResetWorkspace", true, false)
 	reset.pressed.emit()
 	await process_frame
 	check(not app.left_panel.visible and not app.right_panel.visible and not app.bottom_panel.visible, "workspace reset collapses all panels")
-	check(not app.map.show_bathymetry and app.map.pan == Vector2.ZERO and app.map.magnification == 1.0, "workspace reset restores the satellite map and camera")
+	check(app.view_3d and app.lake.visible and not app.map.visible and app.lake.target == default_target and app.lake.distance == default_distance, "workspace reset restores the default 3D view and camera")
 	check(app.physiology_panel_height == 200.0 and app.page_scroll.scroll_vertical == 0, "workspace reset restores panel size and page scroll")
 	check(JSON.stringify(app.plan) == plan_before, "workspace reset preserves the scenario")
 	print("PANEL_WORKFLOW failures=", failures)

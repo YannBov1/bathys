@@ -22,6 +22,12 @@ func value_at(frame: Dictionary) -> Variant:
 		"cns": return frame["cnsPercent"]
 		_: return frame["otu"]
 
+func plot_rect() -> Rect2:
+	return Rect2(43, 28, maxf(10, size.x - 62), maxf(10, size.y - 50))
+
+func playback_duration() -> float:
+	return 0.0 if frames.is_empty() else float(frames[-1]["timeS"])
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("0b2632"))
 	var font: Font = ThemeDB.fallback_font
@@ -36,7 +42,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(11,18), tr(str(info[0])), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("a8c5c8"))
 	if frames.size() < 2:
 		return
-	var plot := Rect2(43,28,maxf(10,size.x-62),maxf(10,size.y-50))
+	var plot: Rect2 = plot_rect()
 	var duration: float = maxf(1, float(frames[-1]["timeS"]))
 	var maximum: float = 99.0 if metric == "ndl" else float(info[3])
 	for frame: Dictionary in frames:
@@ -88,9 +94,11 @@ func _draw() -> void:
 	draw_string(font,Vector2(5,plot.end.y),"%.0f m" % maximum if metric=="depth" else "0",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color("8ba9ae"))
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not frames.is_empty():
+	var duration: float = playback_duration()
+	if duration <= 0: return
+	if event is InputEventKey and event.pressed:
 		if event.keycode in [KEY_LEFT, KEY_RIGHT]:
-			seek_requested.emit(clampf(current_time + (-10 if event.keycode == KEY_LEFT else 10), 0, float(frames[-1]["timeS"])))
+			seek_requested.emit(clampf(current_time + (-10 if event.keycode == KEY_LEFT else 10), 0, duration))
 			accept_event()
 		return
 	var position: Vector2
@@ -103,9 +111,12 @@ func _gui_input(event: InputEvent) -> void:
 		position = (event as InputEventMouseMotion).position
 	else:
 		return
-	if not frames.is_empty():
-		seek_requested.emit(clampf((position.x-43)/maxf(10,size.x-62),0,1)*float(frames[-1]["timeS"]))
-		accept_event()
+	seek_at(position.x)
+	accept_event()
+
+func seek_at(x: float) -> void:
+	var plot: Rect2 = plot_rect()
+	seek_requested.emit(clampf((x - plot.position.x) / plot.size.x, 0, 1) * playback_duration())
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED:

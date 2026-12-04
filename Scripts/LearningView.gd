@@ -3,7 +3,8 @@ extends MarginContainer
 
 const BOYLE_SOURCE := "https://www.grc.nasa.gov/www/BGH/boyle.html"
 const SNELL_SOURCE := "https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection"
-const TOPICS := [["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
+const SCENARIO := "one_more_poi"
+const TOPICS := [[SCENARIO, "One more POI?"], ["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
 const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
 const REGULATOR_SOURCE := "https://scubapro.johnsonoutdoors.com/sites/default/files/2022-08/SP_17642_RevM_Reg_Manual_202107_EN.pdf#page=6"
 const PHYSICS_SECTIONS := {
@@ -191,6 +192,8 @@ var venturi_notes: Array[Control] = []
 var equipment_views: Dictionary = {}
 var repeat_view: Dictionary
 var risk_views: Dictionary = {}
+var site: BathysSite
+var scenario_view: BathysPoiScenarioView
 var standard_sections: Array[Control] = []
 var lesson: String = "boyle"
 var depth_m: float = 10.0
@@ -247,6 +250,7 @@ func _ready() -> void:
 	topic_picker.clip_text = true
 	topic_picker.item_selected.connect(func(index: int) -> void: select_lesson(str(TOPICS[topic_picker.get_item_id(index)][0])))
 	nav.add_child(topic_picker)
+	add_topic_group("Scenarios", [SCENARIO], topic_stack, group)
 	for category: Array in CATEGORIES:
 		var caption: Label = BathysUiStyle.wrapped(str(category[0]), 12, BathysUiStyle.AQUA)
 		caption.name = "Category_" + str(category[0]).replace(" ", "_")
@@ -287,6 +291,10 @@ func _ready() -> void:
 	body.add_child(title_label)
 	intro_label = BathysUiStyle.wrapped("", 14, BathysUiStyle.TEXT)
 	body.add_child(intro_label)
+	scenario_view = BathysPoiScenarioView.new()
+	scenario_view.site = site
+	scenario_view.hide()
+	body.add_child(scenario_view)
 	caustics_view = BathysCausticsLesson.new()
 	caustics_view.hide()
 	body.add_child(caustics_view)
@@ -450,7 +458,7 @@ func _ready() -> void:
 	presentation = BathysLessonPresentation.new()
 	add_child(presentation)
 	presentation.setup(self, body)
-	select_lesson("boyle")
+	select_lesson(SCENARIO)
 	call_deferred("adapt_layout")
 
 func set_topic_section_open(header: Button, block: VBoxContainer, open: bool) -> void:
@@ -582,12 +590,13 @@ func adapt_layout() -> void:
 	caustics_view.diagram.adapt()
 
 func select_lesson(key: String) -> void:
-	if key not in SOURCES:
+	if key not in SOURCES and key != SCENARIO:
 		return
 	lesson = key
 	if topic_sections.has(key):
 		(topic_sections[key] as Button).button_pressed = true
-	source_button.visible = lesson != "colour"
+	source_button.visible = lesson not in ["colour", SCENARIO]
+	scenario_view.visible = lesson == SCENARIO
 	lesson_scroll.set_deferred("scroll_vertical", 0)
 	transport_view.visible = lesson in BathysTransportLessons.KINDS
 	caustics_view.visible = lesson == "caustics"
@@ -601,7 +610,7 @@ func select_lesson(key: String) -> void:
 	thermal_view.visible = lesson in BathysThermalLessons.KINDS
 	exchange_view.visible = lesson == "fick"
 	breathing_view.visible = lesson in ["oxygen", "narcosis", "gas_density"]
-	var uses_standard: bool = lesson not in EQUIPMENT and lesson not in RISK_LESSONS and lesson not in BathysTransportLessons.KINDS and lesson not in ["repeat_dives", "caustics", "venturi", "buhlmann", "oxygen", "narcosis", "gas_density", "buoyancy", "colour", "charles", "ideal_gas", "real_gas", "joule_thomson", "fick"]
+	var uses_standard: bool = lesson in ["boyle", "snell", "dalton", "henry", "density"]
 	for section: Control in standard_sections: section.visible = uses_standard
 	sync_snell_sections()
 	for index: int in TOPICS.size():
@@ -646,6 +655,10 @@ func sync_snell_sections() -> void:
 		for section: Control in standard_sections: section.visible = not snell_mask
 
 func update_values() -> void:
+	if lesson == SCENARIO:
+		title_label.text = "One more POI?"
+		intro_label.text = ""
+		return
 	if lesson in RISK_LESSONS:
 		title_label.text = RISK_LESSONS[lesson]["title"]
 		intro_label.text = ""

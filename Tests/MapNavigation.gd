@@ -74,6 +74,8 @@ func run() -> void:
 	await settle(app)
 	var before_plan: String = JSON.stringify(app.plan)
 	var before_history: int = app.undo_stack.size()
+	app.set_bathymetry(false)
+	await layout()
 	var map: BathysSatelliteMap = app.map
 	var center: Vector2 = map.global_position + map.size / 2
 	await touch(0, true, center)

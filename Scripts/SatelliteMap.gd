@@ -12,6 +12,9 @@ const BG := Color("071c29")
 
 var site: BathysSite
 var route: Array[Dictionary] = []
+var route_traces: Array[Dictionary] = []
+var poi_subset: Array[Dictionary] = []
+var inspection_enabled: bool = true
 var gpx_geometry: Array[Dictionary] = []
 var show_bathymetry: bool = false:
 	set(value):
@@ -121,6 +124,35 @@ func set_route(value: Array[Dictionary]) -> void:
 	route = value
 	queue_redraw()
 
+func fit_pois(points: Array[Dictionary]) -> void:
+	if points.is_empty() or size.x < 100 or size.y < 100: return
+	reset_view()
+	var bounds := Rect2(project(float(points[0]["latitudeDeg"]), float(points[0]["longitudeDeg"])), Vector2.ZERO)
+	for point: Dictionary in points:
+		bounds = bounds.expand(project(float(point["latitudeDeg"]), float(point["longitudeDeg"])))
+	magnification = clampf(minf((size.x - 102) / maxf(1, bounds.size.x), (size.y - 84) / maxf(1, bounds.size.y)), 0.6, 8)
+	pan = (size * 0.5 - bounds.get_center()) * magnification
+	queue_redraw()
+
+func set_route_traces(traces: Array[Dictionary]) -> void:
+	route_traces = traces
+	queue_redraw()
+
+func draw_route_traces() -> void:
+	for trace: Dictionary in route_traces:
+		var points := PackedVector2Array()
+		for point: Dictionary in trace["points"]:
+			points.append(project(float(point["latitudeDeg"]), float(point["longitudeDeg"])))
+		for i: int in range(1, points.size()):
+			var color: Color = trace["color"]
+			var width: float = trace.get("width", 3.0)
+			if trace.get("dashed", false):
+				draw_dashed_line(points[i - 1], points[i], BG, width + 3, 8, true, true)
+				draw_dashed_line(points[i - 1], points[i], color, width, 8, true, true)
+			else:
+				draw_line(points[i - 1], points[i], BG, width + 3, true)
+				draw_line(points[i - 1], points[i], color, width, true)
+
 func set_gpx_overlays(overlays: Array[Dictionary]) -> void:
 	gpx_geometry.clear()
 	for item: Dictionary in overlays:
@@ -179,6 +211,7 @@ func _draw() -> void:
 		draw_texture_rect(overlay, Rect2(Vector2.ZERO, overlay.get_size()), false)
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 	draw_gpx_overlays()
+	draw_route_traces()
 	bearing_annotations.clear()
 	var previous_lat: float = float(site.pois[0].get("latitudeDeg", site.origin_lat))
 	var previous_lon: float = float(site.pois[0].get("longitudeDeg", site.origin_lon))
@@ -243,15 +276,16 @@ func _draw() -> void:
 
 func draw_poi_labels() -> void:
 	poi_label_rects.clear()
+	var visible_pois: Array[Dictionary] = site.pois if poi_subset.is_empty() else poi_subset
 	var points := PackedVector2Array()
-	for poi: Dictionary in site.pois:
+	for poi: Dictionary in visible_pois:
 		points.append(project(float(poi["latitudeDeg"]), float(poi["longitudeDeg"])))
 	var occupied: Array[Rect2] = []
 	var captions: Array[Dictionary] = []
 	var angles: Array[float] = [0, PI, -PI/2, PI/2, -PI/4, -3*PI/4, PI/4, 3*PI/4]
 	var radii: Array[float] = [14,34,56,80,108,140,175]
-	for i: int in site.pois.size():
-		var poi: Dictionary = site.pois[i]
+	for i: int in visible_pois.size():
+		var poi: Dictionary = visible_pois[i]
 		var marker: Vector2 = points[i]
 		var title: String = tr(str(poi["name"])) + ("" if i==0 else " · %.1f m" % float(poi["depthM"]))
 		var width: float = ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+9
@@ -361,6 +395,7 @@ func zoom_at(factor: float, at: Vector2) -> void:
 	queue_redraw()
 
 func click_map(point: Vector2) -> void:
+	if not inspection_enabled or site == null: return
 	for poi: Dictionary in site.pois:
 		if project(float(poi.get("latitudeDeg", 0.0)), float(poi.get("longitudeDeg", 0.0))).distance_to(point) < 13.0:
 			poi_clicked.emit(poi)

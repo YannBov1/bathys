@@ -196,6 +196,7 @@ func _ready() -> void:
 	map.site = site
 	map.set_waterline(float((plan["environment"] as Dictionary)["waterlineAltitudeNf02M"]))
 	refresh_all()
+	show_3d()
 	status_label.text = tr("%s · %d measured cells · %d interpolated cells") % [site.name, site.measured_count, site.interpolated_count]
 	print("BATHYS_STARTUP_MS=", Time.get_ticks_msec() - started)
 	if OS.has_feature("web"):
@@ -631,6 +632,7 @@ func build_ui() -> void:
 		plot_buttons.add_child(jump)
 	graph = graphs[0]
 	learning_view = BathysLearningView.new()
+	learning_view.site = site
 	learning_view.hide()
 	shell.add_child(learning_view)
 	# Keep input on the same control throughout a drag as it moves between
@@ -641,7 +643,6 @@ func build_ui() -> void:
 	add_child(divider_overlay)
 	for divider: BathysPanelDivider in [left_divider, right_divider, bottom_divider]:
 		divider_overlay.add_child(divider)
-	set_bathymetry(false)
 	set_playback_available(false)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.addEventListener('beforeunload', function(e) { if(window.bathysHasChanges) { e.preventDefault(); e.returnValue = ''; } });", true)
@@ -654,6 +655,7 @@ func build_ui() -> void:
 func cancel_map_navigation() -> void:
 	map.navigation.clear()
 	map.dragging = false
+	learning_view.scenario_view.cancel_gestures()
 	if lake != null:
 		lake.navigation.clear()
 		lake.dragging = false
@@ -768,7 +770,7 @@ func reset_workspace() -> void:
 	(right_panel.get_child(0) as TabContainer).current_tab = 0
 	workspace_scroll[0] = 0
 	page_scroll.scroll_vertical = 0
-	set_bathymetry(false)
+	show_3d()
 	home_view()
 	adapt_layout()
 
