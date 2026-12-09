@@ -50,7 +50,15 @@ func _initialize() -> void:
 func run_checks() -> void:
 	var source: BathysSite = BathysSite.new()
 	check(source.load_packaged(), "packaged site and grid load")
-	check(source.measured_count == 439564 and source.interpolated_count == 2184, "measured and interpolated counts")
+	check(source.measured_count == 606833 and source.interpolated_count == 68, "2017 source and interpolated counts")
+	near(source.min_e, 2590990.25, 0.001, "survey reaches the western shoreline")
+	var west: PackedFloat64Array = source.survey_to_local(2591050.25, 1117820.25)
+	var west_sample: Dictionary = source.nearest_local(west[0], west[1])
+	check(not west_sample.is_empty() and not west_sample.get("isInterpolated", true), "western basin has a 2017 source cell")
+	near(float(west_sample.get("elevationNf02M", NAN)), 467.98, 0.001, "western basin bed elevation")
+	near(float(west_sample.get("depthM", NAN)), 10.52, 0.001, "western basin depth at the default waterline")
+	var beyond_west: PackedFloat64Array = source.survey_to_local(2590980.25, 1117793.25)
+	check(source.nearest_local(beyond_west[0], beyond_west[1]).is_empty(), "water outside the survey has no inferred depth")
 	var reference: Dictionary = BathysSite.read_json("res://Tests/python_reference.json")
 	var env: Dictionary = {"waterlineAltitudeNf02M": 500.0, "salinityGPerKg": 0.0,
 		"surfaceTempC": 18.0, "minTempC": 18.0, "tempDropCPerM": 0.0}

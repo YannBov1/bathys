@@ -4,7 +4,7 @@
 
 ## Licence
 
-Original application code and documentation are available under the [MIT licence](LICENSE). Third-party imagery, survey data, and optical datasets retain their own terms; the MIT licence does not grant rights to those materials. See the source attributions in the app and [optical data provenance](Data/Optics/PROVENANCE.md). Redistribution permission for the NavSurf survey data should be confirmed separately before publishing the repository or web export.
+Original application code and documentation are available under the [MIT licence](LICENSE). Third-party imagery, survey data, and optical datasets retain their own terms; the MIT licence does not grant rights to those materials. See the source attributions in the app and [optical data provenance](Data/Optics/PROVENANCE.md). Confirm redistribution permissions for the NavSurf and Hydro-Exploitation surveys before publishing the repository or web export.
 
 Godot 4.7.2, typed GDScript, Compatibility renderer. This project exports with the **standard Godot editor**, without .NET or Godot C# support. It is educational software only and must not be used for real dive decisions. Each app session starts with an English/French educational-use notice that requires explicit acknowledgement before the workspace can be used. The repeated warning footer is removed; maps and JPG exports retain their source attribution. The notice remains available in Settings → Educational use and limitations. Agreement is held only for the current app session.
 
@@ -33,15 +33,19 @@ Plans persist in `user://plan.json`. Packaged POIs are read only. **SAVE** downl
 
 Run `godot --headless --path . --script Tests/GpxOverlay.gd` for import/rendering integration checks; add `-- --visual --examples=C:/path/to/GPX` without `--headless` to render all supplied examples and English/French phone views. The parser accepts GPX 1.0/1.1 track/route/waypoint coordinates in WGS84, retains double precision and keeps segment boundaries. See the [GPX schema](https://www.topografix.com/GPX/1/1/) and [Godot XMLParser](https://docs.godotengine.org/en/stable/classes/class_xmlparser.html).
 
-Offline data preparation, when the source survey changes:
+The **LAC DES ÎLES** dropdown switches between NavSurf 2015 and Hydro-Exploitation 2017, with 2017 selected at startup. The selected survey supplies the 3D terrain, 2D bathymetry, and inspected bed elevations. Both years use the same POIs and reference depths, editable waterline, and scenario. The map stays at the current viewpoint when switching years, and any GPX overlays follow the selected terrain where it has coverage.
+
+The February 2017 Hydro-Exploitation survey for the rehabilitation of the Lac des Îles gravel quarry has 606,833 supplied elevation cells, including the western basin, at 50 cm spacing. The display interpolates 68 cells in small enclosed gaps. NavSurf 2015 has 439,564 measured cells at the same spacing and ends before the western basin. Its packaged grid, overlay and terrain are archived under `Data/surveys/2015`. The 2017 source leaves the vertical datum and survey water level unspecified. Bathys provisionally treats those elevations as NF02 and uses its editable 478.50 m waterline for both surveys. Quarry excavation continued through 2017, and reported local instability may also help explain differences between the surveys. The 2017 survey predates the June object removal.
+
+To rebuild the assets, place a copy of `Data/site.json` alongside the supplier’s `SION-ILES-ETAT-2017-Fev_Raster50cm.txt` in a local staging directory outside the packaged data. Then run the following commands from the repository root:
 
 ```powershell
-dotnet run --project Tools/PrepareGrid.csproj
+dotnet run --project Tools/PrepareGrid.csproj -- C:/path/to/staging/site.json Data/survey_grid.dat
 python Tools/prepare_overlay.py
 godot --headless --path . --script Tools/PrepareTerrain.gd
 ```
 
-The first command links C# reference source as a **build tool only**. Its outputs are packaged data; it is never needed by the exported app.
+The first command links C# reference source as a **build tool only**. Run the Godot editor import after rebuilding the PNG, then export a fresh web build. When changing survey bounds, remove old tile files absent from `Data/terrain_tiles.json` before exporting.
 
 ## UI
 
@@ -127,6 +131,8 @@ Learning categories are **Physics of diving**, **Physiology**, **Models & risk**
 **One more POI?** is the first item in Learn. The fictional scenario uses the actual lake markers, with the Fairy on the outbound route, the decision at the Computer, and a possible detour to the Metal Grid. The map and playback timeline stay visible from briefing to debrief. The debrief keeps the original decision and allows comparison of both returns, either buddy’s perspective, and a slower exit. Times and gas percentages are authored teaching examples. They do not use the planner’s simulation or modify its state.
 
 **Altitude dives** compares the same freshwater depth at sea level and at a movable mountain lake. Drag the lake or diver to compare absolute pressure and the ratio of depth pressure to surface pressure. The water column uses constant density and the surface uses a standard atmosphere. The lesson illustrates pressure without computing a decompression schedule. See [DAN on altitude diving](https://dan.org/alert-diver/article/altitude-and-decompression-sickness/) and [NASA on the standard atmosphere](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/earth-atmosphere-equation-metric/).
+
+**Cressi RGBM** uses draggable profile corners, a playhead and an air/nitrox cylinder instrument. Nine Haldane-style nitrogen compartments illustrate kinetics across first-dive, same-day and next-day histories. Bathys’s independent Bühlmann ZH-L16C reference at GF 100/100 shows where the example ascent crosses a calculated ceiling. The separate RGBM-style gradient display uses qualitative widths for history and SF, with example intermediate half-times and an editable deep pause for the dissolved-gas comparison. Lesson settings stay separate from the dive planner. See the [Cressi Michelangelo manual](https://www.cressiusa.com/easyUp/file/instructions/Cressi_michelRaffa_EN.pdf) and [Wienke’s original RGBM paper](https://doi.org/10.1016/0020-7101(90)90048-Y).
 
 **Thirds & gas redundancy** follows two matched divers through an outbound leg and a return. The three controls model splitting the same starting amount across independent supplies, loss of one diver’s primary supply at the turn, and a slower exit. The lesson compares usable gas at the turn with the demand of both divers, using abstract gas units. The experiment is separate from the dive workspace. See [DAN on gas reserves](https://dan.org/alert-diver/article/dive-safety-its-no-accident/).
 

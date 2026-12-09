@@ -21,6 +21,7 @@ var gpx_root: Node3D
 var marker_root: Node3D
 var diver: MeshInstance3D
 var hud: Control
+var credit: Label
 var labels: Array[Label] = []
 var label_leaders: Array[Line2D] = []
 var markers: Array[Dictionary] = []
@@ -80,8 +81,7 @@ func _ready() -> void:
 	hud.clip_contents = true
 	hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	add_child(hud)
-	var credit := Label.new()
-	credit.text = "NavSurf 2015 · © swisstopo SWISSIMAGE"
+	credit = Label.new()
 	credit.add_theme_font_size_override("font_size", 10)
 	credit.add_theme_color_override("font_color", Color("91b6b9"))
 	credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,28 +107,44 @@ func terrain_material() -> ShaderMaterial:
 	mat.shader = preload("res://Shaders/TerrainRelief.gdshader")
 	return mat
 
-func load_site(value: BathysSite, chosen_waterline: float) -> void:
-	site = value
-	waterline = chosen_waterline
-	var manifest: Dictionary = BathysSite.read_json("res://Data/terrain_tiles.json")
-	mesh_reference = float(manifest.get("waterlineReferenceM", value.waterline))
-	triangle_count = int(manifest.get("triangles", 0))
-	terrain_root = Node3D.new()
-	terrain_root.name = "Prepared NavSurf lakebed"
-	world.add_child(terrain_root)
+func set_survey(value: BathysSite, chosen_waterline: float) -> bool:
+	var manifest: Dictionary = BathysSite.read_json(value.survey_path("terrain_tiles.json"))
+	var tiles: Array = manifest.get("tiles", [])
+	if tiles.is_empty():
+		push_error("No prepared terrain tiles for %d" % value.survey_year)
+		return false
+	var terrain := Node3D.new()
 	var mat: ShaderMaterial = terrain_material()
-	for item: Variant in manifest.get("tiles", []):
+	for item: Variant in tiles:
 		var entry: Dictionary = item as Dictionary
 		var mesh: ArrayMesh = load(str(entry["path"])) as ArrayMesh
 		if mesh == null:
 			push_error("Missing prepared terrain tile: " + str(entry["path"]))
-			continue
+			terrain.free()
+			return false
 		var instance := MeshInstance3D.new()
 		instance.name = str(entry["path"]).get_file()
 		instance.mesh = mesh
 		instance.material_override = mat
-		terrain_root.add_child(instance)
+		terrain.add_child(instance)
+	if terrain_root != null:
+		world.remove_child(terrain_root)
+		terrain_root.queue_free()
+	terrain_root = terrain
+	terrain_root.name = "Prepared survey lakebed"
+	world.add_child(terrain_root)
+	site = value
+	credit.text = site.bathymetry_source
+	waterline = chosen_waterline
+	mesh_reference = float(manifest.get("waterlineReferenceM", value.waterline))
+	triangle_count = int(manifest.get("triangles", 0))
 	terrain_root.position.y = mesh_reference - waterline
+	print("BATHYS_TERRAIN_TRIANGLES=", triangle_count)
+	return true
+
+func load_site(value: BathysSite, chosen_waterline: float) -> bool:
+	if not set_survey(value, chosen_waterline):
+		return false
 	route_root = Node3D.new()
 	route_root.name = "Planned route"
 	world.add_child(route_root)
@@ -148,7 +164,7 @@ func load_site(value: BathysSite, chosen_waterline: float) -> void:
 	world.add_child(diver)
 	refresh_pois()
 	reset_view()
-	print("BATHYS_TERRAIN_TRIANGLES=", triangle_count)
+	return true
 
 func set_waterline(value: float) -> void:
 	if gpx_root != null: gpx_root.position.y += waterline - value
@@ -252,16 +268,21 @@ func update_labels() -> void:
 	for index: int in markers.size():
 		var p: Vector3 = markers[index]["position"] as Vector3
 		var label_node: Label = labels[index]
-		if camera.is_position_behind(p):
-			label_node.visible = false
-			label_leaders[index].visible = false
-			continue
+		var leader: Line2D = label_leaders[index]
 		var screen: Vector2 = camera.unproject_position(p)
-		label_node.visible = screen.x >= 0.0 and screen.y >= 0.0 and screen.x < size.x and screen.y < size.y
+		if camera.is_position_behind(p) or not Rect2(Vector2.ZERO, size).has_point(screen):
+			label_node.hide()
+			leader.hide()
+			continue
 		var caption_size: Vector2 = label_node.get_minimum_size()
 		var anchor: Vector2 = screen + Vector2(8, -16)
 		anchor.x = clampf(anchor.x, 4, maxf(4, size.x - caption_size.x - 4))
-		for attempt: int in 14:
+		anchor.y = clampf(anchor.y, 4, maxf(4, size.y - caption_size.y - 4))
+		# In the whole-lake view, keep labels near their markers and leave dense groups tappable.
+		var placed: bool = false
+		for attempt: int in 5:
+			if anchor.y < 4:
+				break
 			var bounds := Rect2(anchor, caption_size).grow(3)
 			var collides: bool = false
 			for prior: Rect2 in occupied:
@@ -269,15 +290,15 @@ func update_labels() -> void:
 					collides = true
 					break
 			if not collides:
+				occupied.append(bounds)
+				placed = true
 				break
 			anchor.y -= caption_size.y + 4
-		anchor.y = clampf(anchor.y, 4, maxf(4, size.y - caption_size.y - 4))
-		label_node.position = anchor
-		if label_node.visible:
-			occupied.append(Rect2(anchor, caption_size).grow(3))
-		var leader: Line2D = label_leaders[index]
-		leader.visible = label_node.visible and screen.distance_to(anchor) > 24
-		leader.points = PackedVector2Array([screen, anchor + Vector2(0, caption_size.y / 2)])
+		label_node.visible = placed
+		leader.visible = placed and screen.distance_to(anchor) > 24
+		if placed:
+			label_node.position = anchor
+			leader.points = PackedVector2Array([screen, anchor + Vector2(0, caption_size.y / 2)])
 
 func line_between(a: Vector3, b: Vector3, color: Color, radius: float, parent: Node3D) -> void:
 	var delta: Vector3 = b - a
@@ -341,15 +362,20 @@ func reset_view() -> void:
 	navigation.clear()
 	dragging = false
 	panning = false
-	target = Vector3(40.0, -16.0, 40.0)
-	distance = 155.0
-	yaw = 0.35
-	pitch = 0.62
+	var center: PackedFloat64Array = site.survey_to_local(
+		site.min_e + (site.width - 1) * site.spacing * 0.5,
+		site.max_n - (site.height - 1) * site.spacing * 0.5)
+	target = Vector3(center[0], mesh_reference - waterline - 16.0, -center[1])
+	camera.keep_aspect = Camera3D.KEEP_WIDTH
+	distance = site.width * site.spacing * 0.77
+	yaw = 0.20
+	pitch = 0.88
 	update_camera()
 
 func focus_poi(poi: Dictionary) -> void:
 	var position: Vector3 = world_at(float(poi["latitudeDeg"]), float(poi["longitudeDeg"]), 10.0)
 	target = position
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	distance = 130.0
 	update_camera()
 

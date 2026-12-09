@@ -20,6 +20,7 @@ var touch_cancel_callback: JavaScriptObject
 var page_scroll: ScrollContainer
 var workspace_scroll: Array[int] = [0, 0]
 var language_button: Button
+var survey_picker: OptionButton
 var route_count_label: Label
 var settings_dialog: ConfirmationDialog
 var settings_inputs: Dictionary = {}
@@ -149,6 +150,7 @@ var telemetry_label: Label
 var tank_list: VBoxContainer
 var route_list: VBoxContainer
 var site_list: VBoxContainer
+var survey_readout: Label
 var tissue_list: VBoxContainer
 var tissue_scale_bar: float = 1.5
 var graph: BathysMetricGraph
@@ -186,6 +188,9 @@ func _ready() -> void:
 	if not site.load_packaged():
 		push_error("Packaged site data could not be loaded.")
 		return
+	var overlay: Texture2D = load_survey_overlay(site)
+	if overlay == null:
+		return
 	plan = BathysPlan.empty(site)
 	plan["name"] = tr(str(plan["name"]))
 	plan["limits"] = load_limit_preferences()
@@ -193,8 +198,7 @@ func _ready() -> void:
 	saved_state = JSON.stringify(plan)
 	build_ui()
 	I18n.language_changed.connect(_on_language_changed)
-	map.site = site
-	map.set_waterline(float((plan["environment"] as Dictionary)["waterlineAltitudeNf02M"]))
+	map.set_survey(site, overlay, float(plan["environment"]["waterlineAltitudeNf02M"]))
 	refresh_all()
 	show_3d()
 	status_label.text = tr("%s · %d measured cells · %d interpolated cells") % [site.name, site.measured_count, site.interpolated_count]
@@ -340,7 +344,17 @@ func build_ui() -> void:
 	logo.tooltip_text = "Bathys · Lac des Îles"
 	heading.add_child(logo)
 	heading.add_child(make_label("BATHYS", 24))
-	heading.add_child(make_label("/  LAC DES ÎLES", 14, AQUA))
+	survey_picker = OptionButton.new()
+	survey_picker.name = "SurveySelector"
+	survey_picker.custom_minimum_size.y = 40
+	survey_picker.add_theme_font_size_override("font_size", 12)
+	survey_picker.add_theme_color_override("font_color", AQUA)
+	survey_picker.tooltip_text = "Choose a bathymetric survey"
+	for year: int in BathysSite.SURVEY_FOLDERS:
+		survey_picker.add_item("LAC DES ÎLES - %d" % year, year)
+	survey_picker.select(survey_picker.get_item_index(site.survey_year))
+	survey_picker.item_selected.connect(select_survey)
+	heading.add_child(survey_picker)
 	workspace_switch = BathysWorkspaceSwitch.new()
 	heading.add_child(workspace_switch)
 	workspace_switch.toggled.connect(set_learning_mode)
@@ -699,6 +713,46 @@ func scroll_column(parent: Node, title: String = "") -> VBoxContainer:
 	parent.add_child(scroll)
 	return BathysUiStyle.column(scroll, 8)
 
+func load_survey_overlay(survey: BathysSite) -> Texture2D:
+	var texture: Texture2D = load(survey.survey_path("bathymetry_default.png")) as Texture2D
+	if texture == null or texture.get_width() != survey.width or texture.get_height() != survey.height:
+		push_error("Missing or mismatched bathymetry overlay for %d" % survey.survey_year)
+		return null
+	return texture
+
+func select_survey(index: int) -> void:
+	if index < 0 or index >= survey_picker.item_count:
+		return
+	var year: int = survey_picker.get_item_id(index)
+	if year == site.survey_year:
+		return
+	var survey := BathysSite.new()
+	var overlay: Texture2D = load_survey_overlay(survey) if survey.load_packaged(year) else null
+	var waterline: float = float(plan["environment"]["waterlineAltitudeNf02M"])
+	if overlay == null or (lake != null and not lake.set_survey(survey, waterline)):
+		survey_picker.select(survey_picker.get_item_index(site.survey_year))
+		show_map_notice("The selected survey could not be loaded.")
+		return
+	cancel_map_navigation()
+	dismiss_inspection()
+	inspection_location.clear()
+	map_notice_timer.stop()
+	map_notice.hide()
+	site = survey
+	map.set_survey(site, overlay, waterline)
+	update_survey_readout()
+	var gpx_error: String = ""
+	for item: Dictionary in gpx_overlays:
+		var geometry: Dictionary = BathysGpxOverlay.prepare(item["data"], site, waterline)
+		if not str(geometry["error"]).is_empty():
+			gpx_error = str(geometry["error"])
+			geometry = {"paths": [], "markers": PackedVector3Array(), "outside": true}
+		item["geometry"] = geometry
+		item["waterline"] = waterline
+	refresh_gpx_maps()
+	if not gpx_error.is_empty():
+		gpx_message(gpx_error, true)
+
 func set_bathymetry(enabled: bool) -> void:
 	view_3d = false
 	map.show()
@@ -723,7 +777,12 @@ func show_3d() -> void:
 		lake.pick_rejected.connect(show_map_notice)
 		view_container.add_child(lake)
 		view_container.move_child(map_notice.get_parent().get_parent(), -1)
-		lake.load_site(site, float((plan["environment"] as Dictionary)["waterlineAltitudeNf02M"]))
+		if not lake.load_site(site, float(plan["environment"]["waterlineAltitudeNf02M"])):
+			lake.queue_free()
+			lake = null
+			set_bathymetry(true)
+			show_map_notice("The selected survey could not be loaded.")
+			return
 		lake.set_gpx_overlays(gpx_overlays)
 		var compass := BathysCompass.new()
 		compass.lake = lake
@@ -947,7 +1006,9 @@ func tank_name(tank_id: String) -> String:
 func refresh_site() -> void:
 	clear_children(site_list)
 	site_list.add_child(make_label("SITE & ENVIRONMENT", 16))
-	site_list.add_child(BathysUiStyle.wrapped("NavSurf 2015 · 0.5 m measured survey. Elevations use NF02; depth is relative to the editable waterline."))
+	survey_readout = BathysUiStyle.wrapped("")
+	site_list.add_child(survey_readout)
+	update_survey_readout()
 	var env: Dictionary = plan.get("environment", {}) as Dictionary
 	site_list.add_child(make_label("WATER & ATMOSPHERE", 12, AQUA))
 	site_readout = BathysUiStyle.wrapped("", 11)
@@ -955,6 +1016,12 @@ func refresh_site() -> void:
 	model_readout = BathysUiStyle.wrapped("", 11)
 	update_site_readout()
 	build_environment_editor(site_list, env)
+
+func update_survey_readout() -> void:
+	var description: String = tr("0.5 m survey. Depth uses the editable waterline.")
+	if site.survey_year == 2017:
+		description += " " + tr("The source vertical datum is unspecified.")
+	survey_readout.text = "%s · %s" % [site.bathymetry_source, description]
 
 func refresh_tanks() -> void:
 	clear_children(tank_list)
@@ -2424,7 +2491,12 @@ func capture_map_jpg() -> PackedByteArray:
 	credit.offset_top = -24
 	credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view_container.add_child(credit)
-	var caption := make_label("BATHYS · Lac des Îles · Educational model · © swisstopo SWISSIMAGE", 10)
+	var sources: String = "© swisstopo SWISSIMAGE"
+	if view_3d:
+		sources = site.bathymetry_source
+	elif map.show_bathymetry:
+		sources = site.bathymetry_source + " · " + sources
+	var caption := make_label(tr("BATHYS · Educational model") + " · " + sources, 10)
 	caption.position = Vector2(8, 4)
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	credit.add_child(caption)
@@ -2576,6 +2648,7 @@ func _on_language_changed() -> void:
 	var route: Array = plan.get("waypoints", [])
 	var switches: int = route.filter(func(item: Variant) -> bool: return item.get("kind") == "switch").size()
 	route_count_label.text = tr("%d waypoints / holds · %d gas switches") % [route.size() - switches, switches]
+	update_survey_readout()
 	update_site_readout()
 	update_tank_readouts()
 	refresh_tissues()

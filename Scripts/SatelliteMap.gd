@@ -39,6 +39,12 @@ var navigation := BathysMapGesture.new()
 var bearing_annotations: Array[Dictionary] = []
 var poi_label_rects: Array[Rect2] = []
 
+func set_survey(value: BathysSite, texture: Texture2D, elevation: float) -> void:
+	site = value
+	overlay = texture
+	set_waterline(elevation)
+	queue_redraw()
+
 func set_waterline(elevation: float) -> void:
 	if site == null or absf(site.waterline - elevation) < 1e-6:
 		return
@@ -87,7 +93,6 @@ func _ready() -> void:
 	crop_left = int(meta.get("cropLeftPx", 0))
 	crop_top = int(meta.get("cropTopPx", 0))
 	image = load("res://Data/site_satellite.jpg") as Texture2D
-	overlay = load("res://Data/bathymetry_default.png") as Texture2D
 
 func image_size() -> Vector2:
 	return image.get_size() if image != null else Vector2(2560, 1280)
@@ -272,7 +277,10 @@ func _draw() -> void:
 	draw_line(anchor, anchor + Vector2(bar_length, 0.0), BG, 7.0)
 	draw_line(anchor, anchor + Vector2(bar_length, 0.0), INK, 4.0)
 	label("25 m", anchor + Vector2(bar_length / 2.0 - 13.0, -8.0), 11)
-	label(tr("NavSurf 2015 measured/interpolated bathymetry · © swisstopo SWISSIMAGE") if show_bathymetry else "© swisstopo SWISSIMAGE", Vector2(12.0, size.y - 7.0), 10)
+	var credits: String = "© swisstopo SWISSIMAGE"
+	if show_bathymetry:
+		credits = site.bathymetry_source + " · " + credits
+	label(credits, Vector2(12.0, size.y - 7.0), 10)
 
 func draw_poi_labels() -> void:
 	poi_label_rects.clear()

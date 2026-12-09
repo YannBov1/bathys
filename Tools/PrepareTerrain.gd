@@ -86,6 +86,6 @@ func build() -> void:
 	print("Prepared ", tiles.size(), " terrain tiles, ", total_triangles, " triangles")
 	var file: FileAccess = FileAccess.open("res://Data/terrain_tiles.json", FileAccess.WRITE)
 	file.store_string(JSON.stringify({"tiles": tiles, "triangles": total_triangles,
-		"waterlineReferenceM": site.waterline, "source": "NavSurf 2015 display grid; measured/interpolated flags remain in survey_grid.dat"}, "  "))
+		"waterlineReferenceM": site.waterline, "source": site.bathymetry_source}, "  "))
 	file.close()
 	quit()

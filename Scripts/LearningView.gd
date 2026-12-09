@@ -4,8 +4,8 @@ extends MarginContainer
 const BOYLE_SOURCE := "https://www.grc.nasa.gov/www/BGH/boyle.html"
 const SNELL_SOURCE := "https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection"
 const SCENARIO := "one_more_poi"
-const TOPICS := [[SCENARIO, "One more POI?"], ["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
-const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
+const TOPICS := [[SCENARIO, "One more POI?"], ["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["cressi_rgbm", "Cressi RGBM"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
+const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "cressi_rgbm", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
 const REGULATOR_SOURCE := "https://scubapro.johnsonoutdoors.com/sites/default/files/2022-08/SP_17642_RevM_Reg_Manual_202107_EN.pdf#page=6"
 const PHYSICS_SECTIONS := {
 	"Gases & pressure": ["boyle", "dalton", "henry", "gas_density", "ideal_gas", "real_gas"],
@@ -25,6 +25,16 @@ const REPEAT_DIVES := {
 	"extra_source": ["CNS recovery model", "https://www.shearwater.com/wp-content/uploads/2019/01/Perdix-Operating-Instructions-Manual.pdf#page=24"],
 }
 const RISK_LESSONS := {
+	"cressi_rgbm": {
+		"diagram": preload("res://Scripts/RgbmDiagram.gd"),
+		"title": "Cressi RGBM · Michelangelo",
+		"hint": "Drag the amber corner to change the dive. Set the gas at the cylinder.",
+		"formula": "At constant inspired pressure:\n\nP(t) = Pᵢ + (P₀ − Pᵢ) × 2^(−t/T½)\n\nSupersaturation gradient = tissue inert-gas pressure − ambient pressure",
+		"explanation": "Cressi describes a Haldane-based model with nine compartments spanning 2.5 to 480 minutes. The bars show dissolved nitrogen and the dashed line shows inspired nitrogen. The history buttons show residual dissolved gas at the start. Wienke’s RGBM also models how some repetitive and multiday exposures can reduce the allowable gradient. The gas selector uses one air or nitrox mix. Previous dives use air.",
+		"connection": "The violet reference ceiling uses Bathys’s Bühlmann ZH-L16C model at GF 100/100 on the same exposure. Increase bottom time or depth until the direct ascent crosses the line. That is the transition to decompression for this benchmark. SF0 is Cressi’s default. SF0, SF1 and SF2 affect the illustrative allowance. The Michelangelo can suggest an optional, profile-dependent deep stop during dives with decompression. Here, drag the teal corner to compare a pause with the dashed alternative. Some compartments release gas during a pause while others still absorb it.",
+		"limits": "Cressi publishes the compartment count and half-time range. The intermediate half-times, SF reductions, histories and optional pause in this lesson are teaching examples. The violet line is a Bühlmann benchmark. The lesson provides conceptual comparisons, and the editable profile is independent of the dive planner.",
+		"extra_source": ["Wienke’s RGBM paper", "https://doi.org/10.1016/0020-7101(90)90048-Y"],
+	},
 	"altitude_dives": {
 		"diagram": preload("res://Scripts/AltitudeDiveDiagram.gd"),
 		"title": "Altitude dives",
@@ -125,6 +135,7 @@ const EQUIPMENT := {
 	},
 }
 const SOURCES := {
+	"cressi_rgbm": "https://www.cressiusa.com/easyUp/file/instructions/Cressi_michelRaffa_EN.pdf",
 	"altitude_dives": "https://dan.org/alert-diver/article/altitude-and-decompression-sickness/",
 	"gas_redundancy": "https://dan.org/alert-diver/article/dive-safety-its-no-accident/",
 	"repeat_dives": "https://dan.org/health-medicine/health-resource/dive-medical-reference-books/decompression-sickness/use-of-dive-computers/",

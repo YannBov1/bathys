@@ -1,13 +1,15 @@
 class_name BathysSite
 extends RefCounted
 
-const GRID_PATH := "res://Data/survey_grid.dat"
 const SITE_PATH := "res://Data/site.json"
-const META_PATH := "res://Data/survey_grid.json"
+const SURVEY_FOLDERS: Dictionary[int, String] = {2015: "res://Data/surveys/2015", 2017: "res://Data"}
+const DEFAULT_SURVEY_YEAR := 2017
 const A := 6378137.0
 const E2 := 0.0066943799901413165
 
 var name: String = ""
+var survey_year: int = DEFAULT_SURVEY_YEAR
+var bathymetry_source: String = ""
 var origin_lat: float = 0.0
 var origin_lon: float = 0.0
 var waterline: float = 478.5
@@ -35,15 +37,24 @@ static func read_json(path: String) -> Dictionary:
 	push_error("Invalid packaged JSON: " + path)
 	return {}
 
-func load_packaged() -> bool:
+func survey_path(filename: String) -> String:
+	return SURVEY_FOLDERS[survey_year].path_join(filename)
+
+func load_packaged(year: int = DEFAULT_SURVEY_YEAR) -> bool:
+	if year not in SURVEY_FOLDERS:
+		push_error("Unsupported survey year: %d" % year)
+		return false
+	survey_year = year
 	var source: Dictionary = read_json(SITE_PATH)
-	var meta: Dictionary = read_json(META_PATH)
+	var meta: Dictionary = read_json(survey_path("survey_grid.json"))
 	if source.is_empty() or meta.is_empty():
 		return false
 	name = str(source.get("name", "Bathys"))
+	bathymetry_source = "NavSurf 2015" if year == 2015 else str(source.get("bathymetrySource", ""))
 	origin_lat = float(source.get("originLatitudeDeg", 0.0))
 	origin_lon = float(source.get("originLongitudeDeg", 0.0))
 	waterline = float(source.get("waterSurfaceReferenceM", 478.5))
+	pois.clear()
 	for entry: Variant in source.get("pois", []):
 		if entry is Dictionary:
 			pois.append(entry as Dictionary)
@@ -54,8 +65,12 @@ func load_packaged() -> bool:
 	spacing = float(meta.get("spacingM", 0.5))
 	measured_count = int(meta.get("measuredCount", 0))
 	interpolated_count = int(meta.get("interpolatedCount", 0))
-	grid = FileAccess.get_file_as_bytes(GRID_PATH)
-	if grid.size() != 40 + width * height * 4 or grid.slice(0, 8).get_string_from_ascii() != "BATHGRID":
+	grid = FileAccess.get_file_as_bytes(survey_path("survey_grid.dat"))
+	if width <= 0 or height <= 0 or grid.size() != 40 + width * height * 4 \
+			or grid.slice(0, 8).get_string_from_ascii() != "BATHGRID" \
+			or grid.decode_u32(8) != width or grid.decode_u32(12) != height \
+			or grid.decode_double(16) != min_e or grid.decode_double(24) != max_n \
+			or grid.decode_double(32) != spacing:
 		push_error("Packaged survey grid is missing or corrupt")
 		return false
 	var origin: PackedFloat64Array = wgs84_to_lv95(origin_lat, origin_lon)

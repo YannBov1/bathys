@@ -74,9 +74,49 @@ func run() -> void:
 	await settle(app)
 	var before_plan: String = JSON.stringify(app.plan)
 	var before_history: int = app.undo_stack.size()
-	app.set_bathymetry(false)
+	var west: PackedFloat64Array = BathysSite.lv95_to_wgs84(2591050.25, 1117820.25)
+	var picker: OptionButton = app.survey_picker
+	var popup: PopupMenu = picker.get_popup()
+	var shared_pois: Array[Dictionary] = app.site.pois.duplicate(true)
+	var camera_before: Transform3D = app.lake.camera.transform
+	var gpx: String = '<gpx><wpt lat="%.10f" lon="%.10f"/></gpx>' % [west[0], west[1]]
+	check(app.accept_gpx(gpx, "Western basin.gpx"), "a western GPX marker loads")
+	check(picker.item_count == 2 and picker.text == "LAC DES ÎLES - 2017"
+		and picker.get_item_text(0) == "LAC DES ÎLES - 2015", "the header lists both surveys and defaults to 2017")
+	await click(picker.get_global_rect().get_center())
+	check(popup.visible, "the header button opens the survey dropdown")
+	await capture("res://Screenshots/survey-selector-desktop.png")
+	await click(Vector2(popup.position) + Vector2(popup.size) * Vector2(0.5, 0.25))
+	await layout()
+	check(app.view_3d and app.lake.triangle_count == 878652 and app.lake.camera.transform.is_equal_approx(camera_before),
+		"switching to 2015 changes the terrain and preserves the camera")
+	check(app.site.pois == shared_pois and app.lake.markers.size() == shared_pois.size(), "the two surveys share POIs and reference depths")
+	check(app.gpx_overlays[0]["geometry"]["markers"].is_empty() and app.map.gpx_geometry.size() == 1,
+		"GPX in the western basin remains in 2D when the 2015 mesh has no coverage there")
+	app.set_bathymetry(true)
+	await layout()
+	check(app.site.measured_count == 439564 and app.map.overlay.get_width() == 1304, "the active elevation grid and 2D overlay switch to 2015")
+	check(app.site.sample_near(west[0], west[1]).is_empty(), "the 2015 grid leaves the western basin unsurveyed")
+	await capture("res://Screenshots/survey-selector-2015-2d.png")
+	picker.select(1)
+	picker.item_selected.emit(1)
+	await layout()
+	check(not app.view_3d and app.map.show_bathymetry and app.site.measured_count == 606833
+		and app.map.overlay.get_width() == 1802, "switching back restores 2017 while keeping the 2D view active")
+	check(app.gpx_overlays[0]["geometry"]["markers"].size() == 1 and app.site.pois == shared_pois,
+		"the western GPX marker returns to the 3D mesh with the same POIs")
+	app.remove_gpx(0)
+	app.set_bathymetry(true)
 	await layout()
 	var map: BathysSatelliteMap = app.map
+	var west_on_map: Vector2 = map.project(west[0], west[1])
+	check(Rect2(Vector2.ZERO, map.size).has_point(west_on_map), "western basin is visible on the default bathymetry map")
+	await capture("res://Screenshots/survey-2017-bathymetry.png")
+	map.click_map(west_on_map)
+	near(float(app.inspection_location.get("depthM", NAN)), 10.52, 0.01, "2D map inspects the western basin")
+	app.dismiss_inspection()
+	app.set_bathymetry(false)
+	await layout()
 	var center: Vector2 = map.global_position + map.size / 2
 	await touch(0, true, center)
 	await move_touch(0, center + Vector2(30, 20))
@@ -132,6 +172,12 @@ func run() -> void:
 	app.show_3d()
 	await layout()
 	var lake: BathysLakeViewport = app.lake
+	var west_on_bed: Vector3 = lake.world_at(west[0], west[1], 10.52)
+	var west_on_screen: Vector2 = lake.camera.unproject_position(west_on_bed)
+	check(Rect2(Vector2.ZERO, lake.size).has_point(west_on_screen), "western basin is visible on the default 3D map")
+	lake.pick(west_on_screen)
+	near(float(app.inspection_location.get("depthM", NAN)), 10.52, 0.15, "3D map inspects the western basin")
+	app.dismiss_inspection()
 	lake.navigation.tap.connect(func(_at: Vector2) -> void: tapped += 1)
 	center = lake.global_position + lake.size / 2
 	var yaw_before: float = lake.yaw
@@ -222,6 +268,14 @@ func run() -> void:
 	await capture("res://Screenshots/navigation-3d-en.png")
 	root.size = Vector2i(390, 900)
 	await layout()
+	check(Rect2(Vector2.ZERO, lake.size).has_point(lake.camera.unproject_position(west_on_bed)), "the default phone view also includes the western basin")
+	check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(picker.get_global_rect()), "the survey dropdown fits the phone header")
+	var picker_center: Vector2 = picker.get_global_rect().get_center()
+	await touch(0, true, picker_center)
+	await touch(0, false, picker_center)
+	check(popup.visible, "touch opens the survey dropdown on a phone")
+	await capture("res://Screenshots/survey-selector-phone.png")
+	popup.hide()
 	await capture("res://Screenshots/navigation-3d-phone.png")
 	check(JSON.stringify(app.plan) == before_plan and app.undo_stack.size() == before_history, "navigation and acknowledgement preserve plan data and history")
 	app.queue_free()

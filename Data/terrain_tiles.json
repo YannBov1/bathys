@@ -1,37 +1,41 @@
 {
-  "source": "NavSurf 2015 display grid; measured/interpolated flags remain in survey_grid.dat",
+  "source": "Hydro-Exploitation · 2017",
   "tiles": [
     {
-      "path": "res://Data/terrain_tiles/tile_00_00.res",
-      "triangles": 15170
-    },
-    {
       "path": "res://Data/terrain_tiles/tile_01_00.res",
-      "triangles": 28038
+      "triangles": 1356
     },
     {
       "path": "res://Data/terrain_tiles/tile_02_00.res",
-      "triangles": 31047
+      "triangles": 18059
     },
     {
       "path": "res://Data/terrain_tiles/tile_03_00.res",
-      "triangles": 20992
+      "triangles": 27955
     },
     {
       "path": "res://Data/terrain_tiles/tile_04_00.res",
-      "triangles": 1059
+      "triangles": 27926
     },
     {
-      "path": "res://Data/terrain_tiles/tile_09_00.res",
-      "triangles": 208
+      "path": "res://Data/terrain_tiles/tile_05_00.res",
+      "triangles": 20857
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_06_00.res",
+      "triangles": 13267
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_07_00.res",
+      "triangles": 1129
     },
     {
       "path": "res://Data/terrain_tiles/tile_00_01.res",
-      "triangles": 28281
+      "triangles": 21845
     },
     {
       "path": "res://Data/terrain_tiles/tile_01_01.res",
-      "triangles": 32768
+      "triangles": 29167
     },
     {
       "path": "res://Data/terrain_tiles/tile_02_01.res",
@@ -43,51 +47,63 @@
     },
     {
       "path": "res://Data/terrain_tiles/tile_04_01.res",
-      "triangles": 24007
+      "triangles": 32768
     },
     {
       "path": "res://Data/terrain_tiles/tile_05_01.res",
-      "triangles": 18557
+      "triangles": 32768
     },
     {
       "path": "res://Data/terrain_tiles/tile_06_01.res",
-      "triangles": 25836
+      "triangles": 32768
     },
     {
       "path": "res://Data/terrain_tiles/tile_07_01.res",
-      "triangles": 8771
+      "triangles": 29090
     },
     {
       "path": "res://Data/terrain_tiles/tile_08_01.res",
-      "triangles": 17387
+      "triangles": 9355
     },
     {
       "path": "res://Data/terrain_tiles/tile_09_01.res",
-      "triangles": 30686
+      "triangles": 6682
     },
     {
       "path": "res://Data/terrain_tiles/tile_10_01.res",
-      "triangles": 2683
+      "triangles": 4292
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_12_01.res",
+      "triangles": 3732
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_13_01.res",
+      "triangles": 9458
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_14_01.res",
+      "triangles": 106
     },
     {
       "path": "res://Data/terrain_tiles/tile_00_02.res",
-      "triangles": 4991
+      "triangles": 23969
     },
     {
       "path": "res://Data/terrain_tiles/tile_01_02.res",
-      "triangles": 12762
+      "triangles": 22868
     },
     {
       "path": "res://Data/terrain_tiles/tile_02_02.res",
-      "triangles": 22164
+      "triangles": 22243
     },
     {
       "path": "res://Data/terrain_tiles/tile_03_02.res",
-      "triangles": 30959
+      "triangles": 26776
     },
     {
       "path": "res://Data/terrain_tiles/tile_04_02.res",
-      "triangles": 32768
+      "triangles": 32674
     },
     {
       "path": "res://Data/terrain_tiles/tile_05_02.res",
@@ -107,65 +123,117 @@
     },
     {
       "path": "res://Data/terrain_tiles/tile_09_02.res",
-      "triangles": 17943
+      "triangles": 32768
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_10_02.res",
+      "triangles": 32218
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_11_02.res",
+      "triangles": 19900
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_12_02.res",
+      "triangles": 28595
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_13_02.res",
+      "triangles": 29122
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_14_02.res",
+      "triangles": 412
     },
     {
       "path": "res://Data/terrain_tiles/tile_03_03.res",
-      "triangles": 2257
+      "triangles": 600
     },
     {
       "path": "res://Data/terrain_tiles/tile_04_03.res",
-      "triangles": 22284
+      "triangles": 2101
     },
     {
       "path": "res://Data/terrain_tiles/tile_05_03.res",
-      "triangles": 32764
+      "triangles": 3900
     },
     {
       "path": "res://Data/terrain_tiles/tile_06_03.res",
-      "triangles": 32768
+      "triangles": 10278
     },
     {
       "path": "res://Data/terrain_tiles/tile_07_03.res",
-      "triangles": 32768
+      "triangles": 22229
     },
     {
       "path": "res://Data/terrain_tiles/tile_08_03.res",
-      "triangles": 32768
+      "triangles": 32746
     },
     {
       "path": "res://Data/terrain_tiles/tile_09_03.res",
-      "triangles": 24937
+      "triangles": 32768
     },
     {
       "path": "res://Data/terrain_tiles/tile_10_03.res",
-      "triangles": 335
+      "triangles": 32768
     },
     {
-      "path": "res://Data/terrain_tiles/tile_05_04.res",
-      "triangles": 6911
+      "path": "res://Data/terrain_tiles/tile_11_03.res",
+      "triangles": 32768
     },
     {
-      "path": "res://Data/terrain_tiles/tile_06_04.res",
-      "triangles": 21476
+      "path": "res://Data/terrain_tiles/tile_12_03.res",
+      "triangles": 32768
     },
     {
-      "path": "res://Data/terrain_tiles/tile_07_04.res",
-      "triangles": 22504
+      "path": "res://Data/terrain_tiles/tile_13_03.res",
+      "triangles": 9690
     },
     {
       "path": "res://Data/terrain_tiles/tile_08_04.res",
-      "triangles": 26545
+      "triangles": 12443
     },
     {
       "path": "res://Data/terrain_tiles/tile_09_04.res",
-      "triangles": 16649
+      "triangles": 28327
     },
     {
       "path": "res://Data/terrain_tiles/tile_10_04.res",
-      "triangles": 1
+      "triangles": 32768
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_11_04.res",
+      "triangles": 32768
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_12_04.res",
+      "triangles": 32768
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_13_04.res",
+      "triangles": 26304
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_09_05.res",
+      "triangles": 391
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_10_05.res",
+      "triangles": 9853
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_11_05.res",
+      "triangles": 9789
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_12_05.res",
+      "triangles": 14591
+    },
+    {
+      "path": "res://Data/terrain_tiles/tile_13_05.res",
+      "triangles": 4387
     }
   ],
-  "triangles": 878652,
+  "triangles": 1207738,
   "waterlineReferenceM": 478.5
 }

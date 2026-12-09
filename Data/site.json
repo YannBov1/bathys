@@ -4,11 +4,12 @@
   "originLatitudeDeg": 46.2137269,
   "originLongitudeDeg": 7.3307894,
   "horizontalDatum": "CH1903+ / LV95 (EPSG:2056)",
-  "verticalDatum": "Swiss national levelling NF02 (LN02), metres elevation",
-  "bathymetryFile": "NavSurf_2015_50x50cm_MN95-NF02.csv",
+  "verticalDatum": "Source datum unspecified; elevations provisionally treated as NF02 (LN02), in metres",
+  "bathymetryFile": "SION-ILES-ETAT-2017-Fev_Raster50cm.txt",
+  "bathymetrySource": "Hydro-Exploitation · 2017",
   "sampleSpacingM": 0.5,
   "waterSurfaceReferenceM": 478.5,
-  "bathymetryProvenance": "NavSurf 2015; 439,564 measured points at nominal 0.5 m spacing. Source CSV columns interpreted as LV95 easting, LV95 northing, NF02 elevation. Waterline 478.50 m is an editable illustrative reference equal to the highest supplied sample, not a recorded gauge level",
+  "bathymetryProvenance": "Hydro-Exploitation, February 2017, Lac des Îles quarry rehabilitation survey. 606,833 supplied 0.5 m elevation cells, including the western basin. Coordinates align with the LV95 grid. The source specifies neither the vertical datum nor a survey water level. Bathys uses the existing editable 478.50 m reference.",
   "pois": [
     {
       "id": "entrance",
@@ -137,6 +138,62 @@
       "longitudeDeg": 7.33018429,
       "depthM": 28.5,
       "spreadM": 1.8
+    },
+    {
+      "id": "cairn",
+      "name": "Cairn",
+      "latitudeDeg": 46.21367397,
+      "longitudeDeg": 7.33133814,
+      "depthM": 3.6,
+      "spreadM": 3.9
+    },
+    {
+      "id": "concrete_torus",
+      "name": "Concrete Torus",
+      "latitudeDeg": 46.21360885,
+      "longitudeDeg": 7.33148642,
+      "depthM": 10.0,
+      "spreadM": 1.9
+    },
+    {
+      "id": "concrete_cylinder",
+      "name": "Concrete Cylinder",
+      "latitudeDeg": 46.2128836,
+      "longitudeDeg": 7.33011388,
+      "depthM": 25.4,
+      "spreadM": 3.3
+    },
+    {
+      "id": "metal_fairy",
+      "name": "Metal Fairy",
+      "latitudeDeg": 46.21296327,
+      "longitudeDeg": 7.33007105,
+      "depthM": 27.6,
+      "spreadM": 0.0
+    },
+    {
+      "id": "skiing_skeleton",
+      "name": "Skiing Skeleton",
+      "latitudeDeg": 46.21298423,
+      "longitudeDeg": 7.33006426,
+      "depthM": 27.9,
+      "spreadM": 0.0
+    },
+    {
+      "id": "ski_pole",
+      "name": "Ski Pole",
+      "latitudeDeg": 46.21293171,
+      "longitudeDeg": 7.33003979,
+      "depthM": 28.6,
+      "spreadM": 3.7
+    },
+    {
+      "id": "seahorse",
+      "name": "Seahorse",
+      "latitudeDeg": 46.21273143,
+      "longitudeDeg": 7.330105,
+      "depthM": 28.5,
+      "spreadM": 3.4
     }
   ]
 }

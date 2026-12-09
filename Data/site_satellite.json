@@ -12,5 +12,5 @@
   "source": "© swisstopo SWISSIMAGE, WMTS current",
   "sourceCache": "Local SWISSIMAGE cache used by Tools/prepare_satellite.ps1",
   "horizontalDatum": "WGS84 Web Mercator tile grid",
-  "note": "Full lake and NavSurf survey bounds plus margin. Aerial imagery shows the surface and is not depth data."
+  "note": "Full lake and 2017 survey bounds plus margin. Aerial imagery shows the surface and is not depth data."
 }
