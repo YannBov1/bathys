@@ -142,58 +142,66 @@
     {
       "id": "cairn",
       "name": "Cairn",
-      "latitudeDeg": 46.21367397,
-      "longitudeDeg": 7.33133814,
+      "latitudeDeg": 46.21360885,
+      "longitudeDeg": 7.33148642,
       "depthM": 3.6,
-      "spreadM": 3.9
+      "spreadM": 0.0
     },
     {
       "id": "concrete_torus",
       "name": "Concrete Torus",
-      "latitudeDeg": 46.21360885,
-      "longitudeDeg": 7.33148642,
+      "latitudeDeg": 46.21360185,
+      "longitudeDeg": 7.33108618,
       "depthM": 10.0,
-      "spreadM": 1.9
+      "spreadM": 0.0
     },
     {
       "id": "concrete_cylinder",
       "name": "Concrete Cylinder",
-      "latitudeDeg": 46.2128836,
-      "longitudeDeg": 7.33011388,
+      "latitudeDeg": 46.21317852,
+      "longitudeDeg": 7.33024992,
       "depthM": 25.4,
-      "spreadM": 3.3
+      "spreadM": 0.0
     },
     {
       "id": "metal_fairy",
       "name": "Metal Fairy",
-      "latitudeDeg": 46.21296327,
-      "longitudeDeg": 7.33007105,
+      "latitudeDeg": 46.21298024,
+      "longitudeDeg": 7.33003425,
       "depthM": 27.6,
       "spreadM": 0.0
     },
     {
       "id": "skiing_skeleton",
       "name": "Skiing Skeleton",
-      "latitudeDeg": 46.21298423,
-      "longitudeDeg": 7.33006426,
+      "latitudeDeg": 46.21287564,
+      "longitudeDeg": 7.33008849,
       "depthM": 27.9,
-      "spreadM": 0.0
+      "spreadM": 3.6
     },
     {
       "id": "ski_pole",
       "name": "Ski Pole",
-      "latitudeDeg": 46.21293171,
-      "longitudeDeg": 7.33003979,
+      "latitudeDeg": 46.21273143,
+      "longitudeDeg": 7.330105,
       "depthM": 28.6,
-      "spreadM": 3.7
+      "spreadM": 0.0
     },
     {
       "id": "seahorse",
       "name": "Seahorse",
-      "latitudeDeg": 46.21273143,
-      "longitudeDeg": 7.330105,
+      "latitudeDeg": 46.21283402,
+      "longitudeDeg": 7.33014515,
       "depthM": 28.5,
-      "spreadM": 3.4
+      "spreadM": 1.1
+    },
+    {
+      "id": "skis",
+      "name": "Skis",
+      "latitudeDeg": 46.21316445,
+      "longitudeDeg": 7.33239594,
+      "depthM": 24.2,
+      "spreadM": 0.7
     }
   ]
 }

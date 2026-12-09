@@ -76,19 +76,44 @@ func run() -> void:
 	app.toggle_side_panel(true)
 	app.toggle_side_panel(false)
 	app.resize_physiology_panel(300)
+	app.add_tank()
+	app.add_tank()
+	app.insert_event(2, true)
+	await settle(app)
+	check(app.plan["tanks"].size() == 2 and app.plan["waypoints"][2]["kind"] == "switch", "reset fixture includes tanks and all three route event types")
+	app.set_bathymetry(true)
+	app.map.pan = Vector2(30, 40)
+	app.map.magnification = 1.4
+	var plan_before: String = JSON.stringify(app.plan)
+	var expected: Dictionary = app.plan.duplicate(true)
+	expected["waypoints"] = []
+	expected["tanks"] = []
+	expected["initialTankId"] = ""
+	var panel_state := [app.left_panel.visible, app.right_panel.visible, app.bottom_panel.visible, app.physiology_panel_height]
+	var reset: Button = app.find_child("ResetWorkspace", true, false)
+	reset.pressed.emit()
+	await settle(app)
+	check(app.plan == expected and app.frames.is_empty() and app.playback_time == 0, "Reset clears the route, tanks and playback")
+	check(not app.view_3d and app.map.show_bathymetry and app.map.pan == Vector2(30, 40) and app.map.magnification == 1.4, "Reset preserves the 2D bathymetry view")
+	check(panel_state == [app.left_panel.visible, app.right_panel.visible, app.bottom_panel.visible, app.physiology_panel_height], "Reset preserves panel layout")
+	var history_count: int = app.undo_stack.size()
+	reset.pressed.emit()
+	check(app.undo_stack.size() == history_count, "Reset on an empty plan does not add an undo step")
+	app.undo()
+	await settle(app)
+	check(JSON.stringify(app.plan) == plan_before, "one undo restores tanks and route together")
+	app.show_3d()
 	var default_target: Vector3 = app.lake.target
 	var default_distance: float = app.lake.distance
 	app.lake.pan_pixels(Vector2(30, 40))
 	app.lake.zoom_by(1.4)
-	app.set_bathymetry(true)
-	var plan_before: String = JSON.stringify(app.plan)
-	var reset: Button = app.find_child("ResetWorkspace", true, false)
-	reset.pressed.emit()
-	await process_frame
-	check(not app.left_panel.visible and not app.right_panel.visible and not app.bottom_panel.visible, "workspace reset collapses all panels")
-	check(app.view_3d and app.lake.visible and not app.map.visible and app.lake.target == default_target and app.lake.distance == default_distance, "workspace reset restores the default 3D view and camera")
-	check(app.physiology_panel_height == 200.0 and app.page_scroll.scroll_vertical == 0, "workspace reset restores panel size and page scroll")
-	check(JSON.stringify(app.plan) == plan_before, "workspace reset preserves the scenario")
+	var current_target: Vector3 = app.lake.target
+	var current_distance: float = app.lake.distance
+	app.redo()
+	await settle(app)
+	check(app.plan == expected and app.view_3d and app.lake.target == current_target and app.lake.distance == current_distance, "redo clears the plan while preserving the 3D camera")
+	app.home_view()
+	check(app.lake.target == default_target and app.lake.distance == default_distance and app.plan == expected, "Home resets the active camera")
 	print("PANEL_WORKFLOW failures=", failures)
 	app.queue_free()
 	await process_frame

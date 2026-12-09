@@ -162,7 +162,7 @@ func run() -> void:
 	await touch(0, true, point_at)
 	await touch(0, false, point_at)
 	check(is_instance_valid(app.inspection_overlay) and app.inspection_overlay.visible, "a touch tap opens location information exactly once")
-	var add_waypoint: Button = app.inspection.get_child(0).get_child(3)
+	var add_waypoint: Button = app.inspection.find_child("AddWaypoint", true, false)
 	await touch(0, true, add_waypoint.get_global_rect().get_center())
 	await touch(0, false, add_waypoint.get_global_rect().get_center())
 	check(app.plan["waypoints"].size() == 1, "touch-to-mouse emulation remains available for ordinary popup buttons")

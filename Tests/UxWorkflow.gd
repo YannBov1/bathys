@@ -32,9 +32,14 @@ func run() -> void:
 	app.on_poi_clicked(app.site.pois[2])
 	check(not app.inspection_overlay.visible and app.inspection_location == initial_location, "outside map click dismisses without inspecting a new point")
 	app.on_poi_clicked(app.site.pois[1])
-	check(app.inspection.get_child(0).get_child_count() == 4, "location card contains only name, depth, coordinates and Add waypoint")
+	var placeholder: TextureRect = app.inspection.find_child("POIPreview", true, false)
+	check(placeholder.texture.resource_path.ends_with("photo-unavailable.svg"), "an unphotographed POI shows the placeholder")
 	await process_frame
-	var outside: Vector2 = app.map.get_global_rect().position + Vector2(20, 20)
+	var map_rect: Rect2 = app.map.get_global_rect()
+	var popup_rect: Rect2 = app.inspection.get_global_rect()
+	var outside: Vector2 = map_rect.position + Vector2(20, 20)
+	if popup_rect.has_point(outside):
+		outside = map_rect.end - Vector2(20, 20)
 	for pressed: bool in [true, false]:
 		var click := InputEventMouseButton.new()
 		click.position = outside
@@ -43,7 +48,14 @@ func run() -> void:
 		click.pressed = pressed
 		root.push_input(click, true)
 	await process_frame
-	check(not app.inspection_overlay.visible and app.inspection_location == initial_location, "full outside click is consumed before map input")
+	check(not app.inspection_overlay.visible and app.inspection_location == initial_location and app.plan["waypoints"].is_empty(), "full outside click is consumed before map input")
+	app.on_poi_clicked(app.site.pois[2])
+	var photo: TextureRect = app.inspection.find_child("POIPreview", true, false)
+	check(photo.texture.resource_path.ends_with("/fairy.jpg") and photo.texture.get_width() <= 1280, "photographed POI uses the resized texture by ID")
+	app.dismiss_inspection()
+	app.on_terrain_clicked(46.2133, 7.3311, 20, false)
+	check(app.inspection.find_child("POIPreview", true, false) == null, "lakebed inspection stays compact")
+	app.dismiss_inspection()
 	app.on_poi_clicked(app.site.pois[1])
 	app.add_inspected_waypoint()
 	await settle(app)

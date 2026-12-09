@@ -386,7 +386,7 @@ func build_ui() -> void:
 	var settings_button: Button = icon_button("settings", "Settings", open_settings)
 	heading.add_child(settings_button)
 	planning_header_controls.append(settings_button)
-	var reset_button := icon_button("reset_workspace", "Reset workspace view", reset_workspace)
+	var reset_button := icon_button("reset_workspace", "Clear route and tanks · Undo to restore", clear_route_and_tanks)
 	reset_button.name = "ResetWorkspace"
 	heading.add_child(reset_button)
 	planning_header_controls.append(reset_button)
@@ -810,28 +810,16 @@ func home_view() -> void:
 	else:
 		map.reset_view()
 
-func reset_workspace() -> void:
-	cancel_map_navigation()
+func clear_route_and_tanks() -> void:
+	if (plan["waypoints"] as Array).is_empty() and (plan["tanks"] as Array).is_empty():
+		return
+	snapshot()
 	dismiss_inspection()
-	map_notice_timer.stop()
-	map_notice.hide()
-	if playing: toggle_play()
-	tank_panel_width = TANK_PANEL_DEFAULT.x
-	tank_panel_height = TANK_PANEL_DEFAULT.y
-	route_panel_width = ROUTE_PANEL_DEFAULT.x
-	route_panel_height = ROUTE_PANEL_DEFAULT.y
-	physiology_panel_height = PHYSIOLOGY_PANEL_DEFAULT
-	bottom_panel.custom_minimum_size.y = physiology_panel_height
-	physiology_collapsed = true
-	left_panel.hide()
-	right_panel.hide()
-	bottom_panel.hide()
-	(right_panel.get_child(0) as TabContainer).current_tab = 0
-	workspace_scroll[0] = 0
-	page_scroll.scroll_vertical = 0
-	show_3d()
-	home_view()
-	adapt_layout()
+	playing = false
+	plan["waypoints"] = []
+	plan["tanks"] = []
+	plan["initialTankId"] = ""
+	changed()
 
 func set_simulation_feedback(caption: String, details: String) -> void:
 	feedback_label.text = details
@@ -1961,20 +1949,39 @@ func inspect_location(location: Dictionary, interpolated: bool) -> void:
 	inspection.add_theme_stylebox_override("panel", BathysUiStyle.box(BathysUiStyle.CARD, AQUA, 10, 12))
 	inspection.mouse_filter = Control.MOUSE_FILTER_STOP
 	inspection_overlay.add_child(inspection)
+	var viewport_size := get_viewport_rect().size
 	var body := VBoxContainer.new()
-	body.custom_minimum_size.x = 265
+	body.custom_minimum_size.x = minf(265, viewport_size.x - 24)
 	inspection.add_child(body)
-	body.add_child(make_label(tr(str(location.get("name", "Lakebed"))), 18, AQUA))
+	body.add_child(make_label(str(location.get("name", "Lakebed")), 18, AQUA))
 	body.add_child(make_label((BathysI18n.text("Reference depth %.1f m") if location.has("id") else BathysI18n.text("Lakebed depth %.1f m")) % float(location.get("depthM", 0)), 16))
 	body.add_child(make_label("%.6f° N  ·  %.6f° E" % [float(location["latitudeDeg"]), float(location["longitudeDeg"])], 12))
-	body.add_child(make_button("Add waypoint", add_inspected_waypoint))
+	if location.has("id"):
+		body.add_child(make_poi_preview(location, viewport_size.y))
+	var add_waypoint: Button = make_button("Add waypoint", add_inspected_waypoint)
+	add_waypoint.name = "AddWaypoint"
+	body.add_child(add_waypoint)
 	inspection.reset_size()
-	var viewport_size := get_viewport_rect().size
 	var popup_size := inspection.get_combined_minimum_size()
 	var at := get_global_mouse_position()
 	at.x = clampf(at.x, 0, maxf(0, viewport_size.x - popup_size.x))
 	at.y = clampf(at.y, 0, maxf(0, viewport_size.y - popup_size.y))
 	inspection.position = at
+
+func make_poi_preview(poi: Dictionary, viewport_height: float) -> TextureRect:
+	var preview := TextureRect.new()
+	var path: String = "res://Assets/POIPhotos/%s.jpg" % str(poi["id"])
+	if ResourceLoader.exists(path, "Texture2D"):
+		preview.texture = load(path) as Texture2D
+	var has_photo: bool = preview.texture != null
+	preview.name = "POIPreview"
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.custom_minimum_size.y = minf(220, viewport_height * 0.31) if has_photo else 36
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED if has_photo else TextureRect.STRETCH_KEEP_CENTERED
+	preview.accessibility_name = tr("Photo of %s") % tr(str(poi["name"])) if has_photo else tr("Photo unavailable")
+	if not has_photo: preview.texture = preload("res://Assets/Icons/photo-unavailable.svg")
+	return preview
 
 func _on_inspection_outside_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.device == -1: return

@@ -4,11 +4,11 @@ extends MarginContainer
 const BOYLE_SOURCE := "https://www.grc.nasa.gov/www/BGH/boyle.html"
 const SNELL_SOURCE := "https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection"
 const SCENARIO := "one_more_poi"
-const TOPICS := [[SCENARIO, "One more POI?"], ["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["cressi_rgbm", "Cressi RGBM"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
-const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "cressi_rgbm", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
+const TOPICS := [[SCENARIO, "One more POI?"], ["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["diving_gases", "Scuba diving gases"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["cressi_rgbm", "Cressi RGBM"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
+const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "diving_gases", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "cressi_rgbm", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
 const REGULATOR_SOURCE := "https://scubapro.johnsonoutdoors.com/sites/default/files/2022-08/SP_17642_RevM_Reg_Manual_202107_EN.pdf#page=6"
 const PHYSICS_SECTIONS := {
-	"Gases & pressure": ["boyle", "dalton", "henry", "gas_density", "ideal_gas", "real_gas"],
+	"Gases & pressure": ["diving_gases", "boyle", "dalton", "henry", "gas_density", "ideal_gas", "real_gas"],
 	"Optics": ["snell", "colour", "caustics"],
 	"Density & buoyancy": ["density", "buoyancy"],
 	"Flow & sound": ["viscosity", "flow", "sound"],
@@ -25,6 +25,21 @@ const REPEAT_DIVES := {
 	"extra_source": ["CNS recovery model", "https://www.shearwater.com/wp-content/uploads/2019/01/Perdix-Operating-Instructions-Manual.pdf#page=24"],
 }
 const RISK_LESSONS := {
+	"diving_gases": {
+		"diagram": preload("res://Scripts/DivingGasesDiagram.gd"),
+		"title": "Scuba diving gases",
+		"hint": "Pick a gas, then move the diver to compare it at depth.",
+		"formula": "Partial pressure = gas fraction × absolute pressure\n\nIdeal gas density = absolute pressure × molar mass ÷ (R × absolute temperature)",
+		"explanation": "Air is mostly nitrogen and oxygen, with about 0.93% argon and smaller traces. The air preset rounds this to 21% O₂ and 79% N₂. Nitrox raises the oxygen fraction. Trimix contains O₂, N₂ and He. Heliox contains O₂ and He. Equal oxygen fractions give equal oxygen partial pressures at the same depth, even as helium lowers density.",
+		"connection": "Hydrogen and neon mixes have been studied for deep diving. Hydrogen is very light and flammable, and the evidence from a deep rebreather case is limited. Crude neon is a historical neon–helium feedstock whose composition can vary. Argon is a drysuit inflation gas, separate from breathing gas. Lower conductivity alone does not establish a whole-suit warmth benefit.",
+		"limits": "The trace samples are illustrative concentrations. The same ppm gives a higher partial pressure as ambient pressure rises. Carbon dioxide retention or rebreathing is a separate source of exposure. Gas quality also includes moisture, oil mist, hydrocarbons and particles. The scene uses an ideal gas at 20 °C and a rounded depth-to-pressure conversion. It gives neither gas-quality limits nor dive planning outputs.",
+		"extra_sources": [
+			["Hydrogen case report", "https://pubmed.ncbi.nlm.nih.gov/38507913/"],
+			["U.S. Navy crude neon research", "https://diving-rov-specialists.com/index_htm_files/scient-a_72-neon-decompression.pdf#page=6"],
+			["Argon drysuit study", "https://pmc.ncbi.nlm.nih.gov/articles/PMC3710141/"],
+			["Breathing-gas contamination", "https://world.dan.org/safety-prevention/diver-safety/psa/breathing-gas-contamination/"],
+		],
+	},
 	"cressi_rgbm": {
 		"diagram": preload("res://Scripts/RgbmDiagram.gd"),
 		"title": "Cressi RGBM · Michelangelo",
@@ -135,6 +150,7 @@ const EQUIPMENT := {
 	},
 }
 const SOURCES := {
+	"diving_gases": "https://dan.org/alert-diver/article/breathing-gases/",
 	"cressi_rgbm": "https://www.cressiusa.com/easyUp/file/instructions/Cressi_michelRaffa_EN.pdf",
 	"altitude_dives": "https://dan.org/alert-diver/article/altitude-and-decompression-sickness/",
 	"gas_redundancy": "https://dan.org/alert-diver/article/dive-safety-its-no-accident/",
@@ -528,8 +544,9 @@ func build_spec_lesson(body: VBoxContainer, spec: Dictionary) -> Dictionary:
 		BathysUiStyle.wrapped(spec["connection"], 13),
 		BathysUiStyle.wrapped(spec["limits"], 11),
 	]
-	if spec.has("extra_source"):
-		var source: Array = spec["extra_source"]
+	var sources: Array = spec.get("extra_sources", [])
+	if spec.has("extra_source"): sources = [spec["extra_source"]]
+	for source: Array in sources:
 		var link := LinkButton.new()
 		link.text = source[0]
 		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN

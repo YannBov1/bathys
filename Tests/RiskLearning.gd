@@ -12,6 +12,30 @@ func run() -> void:
 	app.set_learning_mode(true)
 	var view: BathysLearningView = app.learning_view
 	view.presentation.note_button.button_pressed = false
+	view.select_lesson("diving_gases")
+	await layout()
+	var gases = view.risk_views["diving_gases"]["diagram"]
+	check(gases.is_visible_in_tree() and gases.comparison_visible, "diving gases opens with comparisons")
+	check(gases.mix_density(gases.MIXES[2]) < gases.mix_density(gases.MIXES[0]), "replacing nitrogen with helium lowers ideal density")
+	near(gases.sample_density(gases.MOLAR_MASS[3]), gases.sample_density(gases.MOLAR_MASS[2]) * 0.75 + gases.sample_density(gases.MOLAR_MASS[0]) * 0.25, 0.00001, "crude neon uses the historical example ratio")
+	await click((gases.stages.get_child(3) as Button).get_global_rect().get_center())
+	var trace_before: float = gases.trace_pressure(0)
+	var gas_grip: Vector2 = gases.global_position + gases.handle(0)
+	await touch(0, true, gas_grip)
+	await move_touch(0, gas_grip + Vector2(0, 35))
+	await touch(0, false, gas_grip + Vector2(0, 35))
+	check(gases.stage == 3 and gases.trace_pressure(0) > trace_before and gases.TRACE_PPM[0] == 5, "dragging deeper raises trace partial pressure at fixed ppm")
+	gases.grab_focus()
+	var initial_depth: float = gases.depth_m
+	await press(KEY_UP)
+	check(gases.depth_m < initial_depth, "keyboard adjusts depth")
+	await click((gases.stages.get_child(2) as Button).get_global_rect().get_center())
+	await click((gases.options.get_child(1) as Button).get_global_rect().get_center())
+	check(gases.choices[2] == 1 and gases.hit_grip(Vector2(41, 155)) == -1, "argon inflation mode has its own controls")
+	gases.choose_stage(1)
+	gases.select_option(3)
+	await capture("res://Screenshots/diving-gases-research-en.png")
+
 	view.select_lesson("cressi_rgbm")
 	await layout()
 	var rgbm = view.risk_views["cressi_rgbm"]["diagram"]

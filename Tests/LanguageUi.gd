@@ -65,6 +65,13 @@ func run() -> void:
 	app.dismiss_inspection()
 	root.size = Vector2i(390, 844)
 	app.adapt_layout()
+	await process_frame
+	app.on_poi_clicked(app.site.pois[2])
+	await process_frame
+	var preview: TextureRect = app.inspection.find_child("POIPreview", true, false)
+	check(preview.accessibility_name == "Photo de Fée" and app.inspection.size.x <= 390 and app.inspection.size.y <= 844, "French photo popup fits the phone")
+	await capture("res://Screenshots/poi-photo-fr-phone.png")
+	app.dismiss_inspection()
 	await capture("res://Screenshots/language-narrow-fr.png")
 	await process_frame
 	await process_frame
