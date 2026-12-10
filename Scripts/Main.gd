@@ -6,6 +6,7 @@ const AQUA := Color("72e9dd")
 const AMBER := Color("ffb96f")
 const RED := Color("ff6676")
 const SETTINGS_PATH := "user://settings.json"
+const SURVEY_2015_PACK_PATH := "/tmp/bathys-survey-2015.pck"
 
 const PLAN_PATH := "user://plan.json"
 
@@ -726,6 +727,17 @@ func select_survey(index: int) -> void:
 	var year: int = survey_picker.get_item_id(index)
 	if year == site.survey_year:
 		return
+	if OS.has_feature("web") and year == 2015 \
+			and not FileAccess.file_exists(BathysSite.SURVEY_FOLDERS[2015].path_join("survey_grid.dat")):
+		survey_picker.select(survey_picker.get_item_index(site.survey_year))
+		survey_picker.disabled = true
+		show_map_notice("Downloading the 2015 survey…", 0.0)
+		var downloaded: bool = await download_survey_2015()
+		survey_picker.disabled = false
+		if not downloaded:
+			show_map_notice("The 2015 survey could not be downloaded. Select it again to retry.")
+			return
+		survey_picker.select(index)
 	var survey := BathysSite.new()
 	var overlay: Texture2D = load_survey_overlay(survey) if survey.load_packaged(year) else null
 	var waterline: float = float(plan["environment"]["waterlineAltitudeNf02M"])
@@ -752,6 +764,34 @@ func select_survey(index: int) -> void:
 	refresh_gpx_maps()
 	if not gpx_error.is_empty():
 		gpx_message(gpx_error, true)
+
+func download_survey_2015() -> bool:
+	var url: String = JavaScriptBridge.eval("new URL('survey-2015.pck', document.baseURI).href")
+	var request := HTTPRequest.new()
+	# Fetch already decodes HTTP compression on the web.
+	request.accept_gzip = false
+	request.timeout = 120.0
+	request.body_size_limit = 32 * 1024 * 1024
+	request.download_chunk_size = 512 * 1024
+	add_child(request)
+	var error: Error = request.request(url)
+	if error != OK:
+		request.queue_free()
+		push_warning("Could not start the 2015 survey download: %s" % error_string(error))
+		return false
+	var response: Array = await request.request_completed
+	request.queue_free()
+	if response[0] != HTTPRequest.RESULT_SUCCESS or response[1] != 200:
+		push_warning("2015 survey download failed (result %s, HTTP %s)." % [response[0], response[1]])
+		return false
+	# Web HTTP responses have no reliable decoded length. Write only after a successful transfer.
+	var pack := FileAccess.open(SURVEY_2015_PACK_PATH, FileAccess.WRITE)
+	if pack == null or not pack.store_buffer(response[3] as PackedByteArray):
+		push_warning("Could not write the downloaded 2015 survey pack.")
+		return false
+	pack.close()
+	# Mounted pack resources are read lazily. Keep the file in the browser's temporary filesystem.
+	return ProjectSettings.load_resource_pack(SURVEY_2015_PACK_PATH, false)
 
 func set_bathymetry(enabled: bool) -> void:
 	view_3d = false
@@ -2044,10 +2084,13 @@ func insert_event(index: int, switch: bool) -> void:
 	expanded_routes[str(event["id"])] = true
 	changed(true)
 
-func show_map_notice(message: String) -> void:
+func show_map_notice(message: String, duration: float = 3.5) -> void:
 	map_notice.text = tr(message)
 	map_notice.show()
-	map_notice_timer.start(3.5)
+	if duration > 0.0:
+		map_notice_timer.start(duration)
+	else:
+		map_notice_timer.stop()
 
 func add_inspected_waypoint() -> void:
 	if inspection_location.is_empty():

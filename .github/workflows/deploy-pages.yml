@@ -21,8 +21,57 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Report export download sizes
+        shell: bash
+        run: |
+          raw_total=0
+          gzip_total=0
+          {
+            echo '## Web export sizes'
+            echo
+            echo '| File | Raw bytes | Gzip bytes (local estimate) |'
+            echo '| --- | ---: | ---: |'
+            for file in WebBuild/index.* WebBuild/survey-2015.pck; do
+              raw=$(wc -c < "$file")
+              compressed=$(gzip -n -6 -c "$file" | wc -c)
+              printf '| `%s` | %d | %d |\n' "${file##*/}" "$raw" "$compressed"
+              if [[ "$file" != WebBuild/survey-2015.pck ]]; then
+                raw_total=$((raw_total + raw))
+                gzip_total=$((gzip_total + compressed))
+              fi
+            done
+            printf '| **Startup files** | **%d** | **%d** |\n' "$raw_total" "$gzip_total"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: WebBuild
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Check published gzip responses
+        shell: bash
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          {
+            echo '## Published response headers'
+            echo
+            echo 'Requested with `Accept-Encoding: gzip`.'
+            echo
+            echo '| File | Content-Type | Content-Encoding | Content-Length (bytes) |'
+            echo '| --- | --- | --- | ---: |'
+            for file in index.pck index.wasm survey-2015.pck; do
+              if ! headers=$(curl --fail --silent --show-error --head --retry 2 --max-time 20 \
+                  --header 'Accept-Encoding: gzip' "${PAGES_URL%/}/$file?build=$GITHUB_SHA"); then
+                echo "::warning::Could not check the published $file response." >&2
+                printf '| `%s` | unavailable | — | — |\n' "$file"
+                continue
+              fi
+              content_type=$(awk 'tolower($1) == "content-type:" {print $2}' <<< "$headers" | tr -d '\r')
+              encoding=$(awk 'tolower($1) == "content-encoding:" {print $2}' <<< "$headers" | tr -d '\r')
+              length=$(awk 'tolower($1) == "content-length:" {print $2}' <<< "$headers" | tr -d '\r')
+              printf '| `%s` | %s | %s | %s |\n' "$file" "${content_type:-—}" "${encoding:-identity}" "${length:-—}"
+              if [[ "$encoding" != gzip ]]; then
+                echo "::warning::GitHub Pages did not report gzip for $file." >&2
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"

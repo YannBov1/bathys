@@ -243,6 +243,8 @@
   "The source vertical datum is unspecified.": "Le référentiel altimétrique du relevé n’est pas précisé.",
   "Choose a bathymetric survey": "Choisir un relevé bathymétrique",
   "The selected survey could not be loaded.": "Impossible de charger le relevé sélectionné.",
+  "Downloading the 2015 survey…": "Téléchargement du relevé de 2015…",
+  "The 2015 survey could not be downloaded. Select it again to retry.": "Impossible de télécharger le relevé de 2015. Sélectionnez-le à nouveau pour réessayer.",
   "WATER & ATMOSPHERE": "EAU ET ATMOSPHÈRE",
   "TANKS · LIVE SPG": "BOUTEILLES · MANOMÈTRES",
   "Gauge pressure · red arc marks reserve. Gas metrics follow playback depth. MOD uses the working ppO₂ limit in Settings.": "Pression relative · L’arc rouge indique la réserve. Les indicateurs suivent la profondeur de lecture. La MOD utilise la limite de ppO₂ de travail des paramètres.",

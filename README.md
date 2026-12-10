@@ -18,10 +18,13 @@ godot --headless --path . --script Tests/Reference.gd
 godot --headless --path . --script Tests/UiSmoke.gd
 godot --headless --path . --script Tests/Responsiveness.gd
 godot --headless --path . --export-release Web WebBuild/index.html
+godot --headless --path . --export-pack "Web Survey 2015" WebBuild/survey-2015.pck
 python -m http.server 8765 --bind 127.0.0.1 --directory WebBuild
 ```
 
-The Web preset does not package `Tools` or `Tests`. `Data/survey_grid.dat` is explicitly included. The source app in `../bathys` remains independent and runnable.
+The Web preset packages the default 2017 survey and excludes `Tools` and `Tests`. Export the 2015 survey pack alongside it before publishing or testing the first switch to 2015 in a browser. The browser downloads and mounts that pack on demand, then reuses it for the rest of the session. The editor and desktop app load both surveys from local project files. The source app in `../bathys` remains independent and runnable.
+
+The GitHub Pages workflow publishes the checked-in `WebBuild` files. GitHub Pages negotiates gzip for the ordinary `.pck` and `.wasm` URLs. Each deployment reports the raw and estimated gzip sizes and probes the published response headers for both packs and the engine.
 
 ## Data and persistence
 
