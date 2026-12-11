@@ -12,6 +12,70 @@ func run() -> void:
 	app.set_learning_mode(true)
 	var view: BathysLearningView = app.learning_view
 	view.presentation.note_button.button_pressed = false
+	view.select_lesson("counterdiffusion")
+	await layout()
+	var icd: BathysCounterdiffusionDiagram = view.risk_views["counterdiffusion"]["diagram"]
+	check(icd.is_visible_in_tree() and icd.comparison_visible, "counterdiffusion opens with its linked chart")
+	var initial: Vector2 = icd.tension(0)
+	var exchanged: Vector2 = icd.tension(4)
+	check(exchanged.x > initial.x and exchanged.y < initial.y and exchanged.x + exchanged.y > icd.pressure(), "inert gases move in opposite directions and the illustrated tension overshoots")
+	await click(icd.paths.get_global_rect().get_center())
+	var matched: Vector2 = icd.tension(4)
+	check(not icd.retained and matched.x + matched.y < icd.pressure(), "equal effective half-times remove that overshoot")
+	await click(icd.paths.get_global_rect().get_center())
+	var at: Vector2 = icd.global_position + icd.graph_area().get_center()
+	await touch(0, true, at)
+	await touch(0, false, at)
+	near(icd.minutes, 10, 0.1, "touch scrubs the linked counterdiffusion chart")
+	var ambient: float = icd.pressure()
+	await press(KEY_1)
+	await press(KEY_DOWN)
+	check(icd.pressure() > ambient and icd.minutes == 10, "keyboard moves the diver independently of time")
+	var after_mix: BathysLessonGasMixture = view.presentation.widgets["icd_after"]
+	after_mix.grab_focus()
+	await layout()
+	await press(KEY_DOWN)
+	near(icd.gas(1)["n2"], 0.78, 0.001, "the second cylinder changes the post-switch gas")
+	var picker: OptionButton = view.presentation.range_dock.get_child(0)
+	check(picker.selected == icd.PRESETS.size(), "hand edits mark the preset as custom")
+	var expected := [Vector2i(1, 1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(0, 0)]
+	for i: int in expected.size():
+		picker.item_selected.emit(i)
+		await layout()
+		var result: Dictionary = BathysCounterdiffusion.evaluate(icd.gas(0), icd.gas(1), icd.pressure())
+		var warnings := Vector2i(int(result["burton_exceeded"]), int(result["bsac_exceeded"]))
+		check(warnings == expected[i] and picker.selected == i and icd.minutes == 0, "preset %d sets both mixes and depth, resets time, and shows its advertised warnings" % i)
+		if i in [1, 2]:
+			near(result["nitrogen_step"], 0.4 if i == 1 else 0.6, 0.0001, "isolated warning uses the correct pressure step")
+			check(result["burton_applies"] == (i == 1), "Burton applies to the direction with rising nitrogen")
+		if i == 1:
+			icd.set_setting(0, 1)
+			result = BathysCounterdiffusion.evaluate(icd.gas(0), icd.gas(1), icd.pressure())
+			check(result["burton_exceeded"] and result["bsac_exceeded"], "increasing depth adds the BSAC warning while Burton still exceeds")
+	picker.item_selected.emit(0)
+	view.lesson_scroll.ensure_control_visible(icd.play_button)
+	await layout()
+	var play_at: Vector2 = icd.play_button.get_global_rect().get_center()
+	await click(play_at)
+	await create_timer(0.12).timeout
+	check(icd.playing and icd.minutes > 0, "play animates the exchange")
+	await click(play_at)
+	var paused_at: float = icd.minutes
+	await create_timer(0.12).timeout
+	check(not icd.playing and icd.minutes == paused_at, "pause holds the playhead")
+	icd.set_setting(1, 0.99)
+	await click(play_at)
+	await create_timer(0.2).timeout
+	check(not icd.playing and icd.minutes == icd.MAX_MINUTES, "playback stops at the end")
+	await click(play_at)
+	check(icd.playing and icd.minutes < 1, "play at the end restarts the timeline")
+	at = icd.global_position + icd.graph_area().get_center()
+	await touch(0, true, at)
+	await touch(0, false, at)
+	check(not icd.playing and is_equal_approx(icd.minutes, 10), "scrubbing a playing timeline pauses and seeks")
+	icd.set_setting(1, 0.2)
+	await capture("res://Screenshots/counterdiffusion-en.png")
+
 	view.select_lesson("diving_gases")
 	await layout()
 	var gases = view.risk_views["diving_gases"]["diagram"]
@@ -144,6 +208,9 @@ func run() -> void:
 		var scene: Control = view.risk_views[key]["diagram"]
 		check(scene.is_visible_in_tree() and scene.size.x <= 390 and scene.size.x >= 290, "phone scene fits: " + key)
 		check(tr(lesson_title) != lesson_title and tr(view.presentation.hint.text) != view.presentation.hint.text, "title and hint are translated: " + key)
+		if key == "counterdiffusion":
+			picker = view.presentation.range_dock.get_child(0)
+			check(picker.is_visible_in_tree() and picker.size.x <= scene.size.x and tr(picker.get_item_text(1)) != picker.get_item_text(1), "preset menu fits and is translated on a French phone")
 		await capture("res://Screenshots/" + key + "-fr-phone.png")
 		view.presentation.note_button.button_pressed = true
 		await layout()

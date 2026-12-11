@@ -1005,15 +1005,31 @@ func refresh_route() -> void:
 
 func update_route_summaries() -> void:
 	var route: Array = plan.get("waypoints", []) as Array
-	var active: String = tank_name(str(plan.get("initialTankId", "")))
+	var active_id: String = str(plan.get("initialTankId", ""))
+	var active: String = tank_name(active_id)
+	var tanks_by_id: Dictionary = {}
+	for tank: Dictionary in plan.get("tanks", []): tanks_by_id[str(tank["id"])] = tank
+	var depth: float = 0.0
 	for index: int in mini(route.size(), route_summaries.size()):
 		var waypoint: Dictionary = route[index] as Dictionary
 		var kind: String = str(waypoint.get("kind", "travel"))
 		var summary: String
+		var label: Label = route_summaries[index]
 		if kind == "switch":
-			active = tank_name(str(waypoint.get("tankId", "")))
-			var depth: float = float(legs[index]["startDepthM"]) if index < legs.size() else 0.0
+			label.add_theme_color_override("font_color", BathysUiStyle.MUTED)
+			label.tooltip_text = ""
+			var next_id: String = str(waypoint.get("tankId", ""))
+			active = tank_name(next_id)
 			summary = BathysI18n.text("%s at %.1f m") % [active, depth]
+			if tanks_by_id.has(active_id) and tanks_by_id.has(next_id):
+				var ambient: float = BathysPhysics.ambient_bar(plan["environment"], depth)
+				var icd: Dictionary = BathysCounterdiffusion.evaluate(tanks_by_id[active_id], tanks_by_id[next_id], ambient)
+				summary += "\n" + BathysCounterdiffusion.burton_label(icd) + "\n" + BathysCounterdiffusion.bsac_label(icd)
+				if icd["burton_exceeded"] or icd["bsac_exceeded"]:
+					summary += "\n" + tr("Guideline exceeded")
+					label.add_theme_color_override("font_color", AMBER)
+				label.tooltip_text = "Gas-switch guidelines are screening checks, not a prediction of counterdiffusion risk. pp means percentage points."
+			active_id = next_id
 		elif index < legs.size():
 			var leg: Dictionary = legs[index]
 			summary = BathysI18n.text("%.1f m · %.1f min") % [float(leg["targetDepthM"]), float(leg["durationS"])/60] if kind == "hold" else BathysI18n.text("%.0f m · %03.0f° true · %.1f to %.1f m · %.1f min") % [float(leg["distanceM"]), float(leg["bearingTrueDeg"]), float(leg["startDepthM"]), float(leg["targetDepthM"]), float(leg["durationS"])/60]
@@ -1022,7 +1038,8 @@ func update_route_summaries() -> void:
 				summary += " · %.0f m/min" % float(waypoint.get("speedMPerMin", 12))
 		else:
 			summary = BathysI18n.text("Target depth %.1f m") % float(waypoint.get("targetDepthM", 0))
-		route_summaries[index].text = summary
+		if kind != "switch": depth = float(waypoint.get("targetDepthM", depth))
+		label.text = summary
 
 func tank_name(tank_id: String) -> String:
 	for entry: Variant in plan.get("tanks", []):

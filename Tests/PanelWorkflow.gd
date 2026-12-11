@@ -78,9 +78,19 @@ func run() -> void:
 	app.resize_physiology_panel(300)
 	app.add_tank()
 	app.add_tank()
+	var trimix: Dictionary = app.plan["tanks"][0]
+	trimix.merge({"o2": 0.18, "n2": 0.42, "he": 0.40}, true)
+	check_counterdiffusion_rules()
 	app.insert_event(2, true)
 	await settle(app)
 	check(app.plan["tanks"].size() == 2 and app.plan["waypoints"][2]["kind"] == "switch", "reset fixture includes tanks and all three route event types")
+	var switch_card: Label = app.route_summaries[2]
+	check("Burton 1:5" in switch_card.text and "BSAC" in switch_card.text and "Guideline exceeded" in switch_card.text, "switch at the preceding hold depth shows both checks on the route card")
+	check("Burton 1:5" in app.feedback_label.text and "BSAC" in app.feedback_label.text and not app.frames.is_empty() and not app.play_button.disabled, "exceeded switch checks appear in simulation feedback while playback stays available")
+	app.commit_inline(trimix, "he", 0.0)
+	app.apply_inline_changes(true)
+	await settle(app)
+	check("outside this rule’s scope" in switch_card.text and "Guideline exceeded" not in switch_card.text, "editing the prior cylinder refreshes the card and clears the previous warning")
 	app.set_bathymetry(true)
 	app.map.pan = Vector2(30, 40)
 	app.map.magnification = 1.4
@@ -118,3 +128,14 @@ func run() -> void:
 	app.queue_free()
 	await process_frame
 	quit(0 if failures == 0 else 1)
+
+func check_counterdiffusion_rules() -> void:
+	var before := {"n2": 0.35, "he": 0.45}
+	var after := {"n2": 0.45, "he": 0.0}
+	var boundary: Dictionary = BathysCounterdiffusion.evaluate(before, after, 5.0)
+	check(boundary["burton_exceeded"] and not boundary["bsac_exceeded"], "at exactly 0.50 bar only Burton flags a 10-point rise over a 9-point allowance")
+	check(BathysCounterdiffusion.evaluate(before, after, 6.0)["bsac_exceeded"], "the same switch deeper exceeds the BSAC pressure step")
+	var equal: Dictionary = BathysCounterdiffusion.evaluate(before, {"n2": 0.44, "he": 0.0}, 5.0)
+	check(equal["burton_applies"] and not equal["burton_exceeded"], "a nitrogen rise exactly one fifth of the helium drop meets Burton's boundary")
+	var reverse: Dictionary = BathysCounterdiffusion.evaluate(after, before, 6.0)
+	check(not reverse["burton_applies"] and reverse["bsac_exceeded"], "the reverse switch is outside Burton's scope and still has the absolute BSAC step")

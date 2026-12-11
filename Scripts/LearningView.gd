@@ -4,8 +4,8 @@ extends MarginContainer
 const BOYLE_SOURCE := "https://www.grc.nasa.gov/www/BGH/boyle.html"
 const SNELL_SOURCE := "https://openstax.org/books/university-physics-volume-3/pages/1-4-total-internal-reflection"
 const SCENARIO := "one_more_poi"
-const TOPICS := [[SCENARIO, "One more POI?"], ["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["diving_gases", "Scuba diving gases"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["cressi_rgbm", "Cressi RGBM"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
-const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "diving_gases", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "cressi_rgbm", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
+const TOPICS := [[SCENARIO, "One more POI?"], ["boyle", "Boyle’s law"], ["snell", "Snell’s law"], ["dalton", "Dalton’s law"], ["henry", "Henry’s law"], ["density", "Water density"], ["gas_density", "Gas density"], ["diving_gases", "Scuba diving gases"], ["oxygen", "Oxygen toxicity"], ["narcosis", "Nitrogen narcosis"], ["buhlmann", "Bühlmann model"], ["cressi_rgbm", "Cressi RGBM"], ["counterdiffusion", "Counterdiffusion"], ["buoyancy", "Archimedes & buoyancy"], ["colour", "Colour underwater"], ["charles", "Charles’s law"], ["ideal_gas", "Ideal gas law"], ["real_gas", "Real gases & compressibility"], ["joule_thomson", "Joule–Thomson & cooling"], ["fick", "Fick’s law & gas exchange"], ["viscosity", "Dynamic viscosity"], ["flow", "Laminar & turbulent flow"], ["heat_transfer", "Heat transfer"], ["thermal_properties", "Heat capacity & conductivity"], ["sound", "Sound in water"], ["caustics", "Water caustics"], ["venturi", "Venturi effect"], ["diaphragm", "Diaphragms & springs"], ["restriction", "Restrictions & check valves"], ["compression", "Compression & heat"], ["first_stage", "Regulator first stage"], ["second_stage", "Regulator second stage"], ["spg", "SPG & Bourdon tube"], ["bcd_inflator", "BCD inflator"], ["compressor", "Scuba compressor"], ["repeat_dives", "Repeat dives"], ["altitude_dives", "Altitude dives"], ["gas_redundancy", "Thirds & backup"]]
+const CATEGORIES := [["Physics of diving", ["boyle", "charles", "ideal_gas", "real_gas", "joule_thomson", "snell", "colour", "caustics", "dalton", "henry", "density", "buoyancy", "diving_gases", "gas_density", "viscosity", "flow", "heat_transfer", "thermal_properties", "sound"]], ["Physiology", ["fick", "oxygen", "narcosis"]], ["Models & risk", ["buhlmann", "cressi_rgbm", "counterdiffusion", "repeat_dives", "altitude_dives", "gas_redundancy"]], ["Scuba equipment", ["venturi", "diaphragm", "restriction", "compression", "first_stage", "second_stage", "spg", "bcd_inflator", "compressor"]]]
 const REGULATOR_SOURCE := "https://scubapro.johnsonoutdoors.com/sites/default/files/2022-08/SP_17642_RevM_Reg_Manual_202107_EN.pdf#page=6"
 const PHYSICS_SECTIONS := {
 	"Gases & pressure": ["diving_gases", "boyle", "dalton", "henry", "gas_density", "ideal_gas", "real_gas"],
@@ -25,6 +25,19 @@ const REPEAT_DIVES := {
 	"extra_source": ["CNS recovery model", "https://www.shearwater.com/wp-content/uploads/2019/01/Perdix-Operating-Instructions-Manual.pdf#page=24"],
 }
 const RISK_LESSONS := {
+	"counterdiffusion": {
+		"diagram": preload("res://Scripts/CounterdiffusionDiagram.gd"),
+		"title": "Isobaric counterdiffusion",
+		"hint": "Pick a switch, then play or scrub the exchange.",
+		"formula": "Dissolved concentration = solubility × gas tension\n\nNitrogen pressure step = |change in N₂ fraction| × ambient pressure",
+		"explanation": "Isobaric means constant ambient pressure. After a helium-to-nitrogen switch, N₂ may enter while He leaves. When their effective transfer times differ, the sum of gas tensions can rise temporarily. Try equal exchange rates for the same mixtures and compare the white trace with ambient pressure.\n\nIn the Burton-only example, N₂ rises by 10 percentage points and the pressure step is 0.40 bar. Drag the diver deeper to see that step grow. The BSAC-only example reverses the same switch at 50 m. The step is 0.60 bar, and a fall in N₂ is outside Burton’s rule.",
+		"connection": "Diffusivity describes how fast a gas spreads through a medium. Solubility describes how much dissolves at a given tension. The bars compare coefficients from a published aqueous inner-ear model. Helium diffuses faster in that medium. The slower helium washout setting represents effective transport through different paths, not an intrinsic diffusion coefficient. Burton’s heuristic uses lipid solubility, which differs from the aqueous example.",
+		"limits": "The exchange uses one illustrative compartment, initial equilibrium and fixed effective half-times of 2 min for N₂ and 2 or 12 min for He. The plotted sum includes only these two inert gases and is a teaching example. Burton compares an N₂ rise with one fifth of the He drop in percentage points. The BSAC open-circuit mixed-gas guidance uses an approximately 0.5 bar N₂ partial-pressure differential at the switch. These checks are heuristics. They do not determine whether a switch is safe.",
+		"extra_sources": [
+			["Steve Burton’s 1:5 rule", "https://scubaengineer.com/isobaric_counter_diffusion.htm"],
+			["BSAC open-circuit mixed-gas guidance", "https://www.bsac.com/advice-and-support/technical-diving/gas-density-tables/bsac-recommended-diving-gas-mixtures-for-open-circuit-diving/"],
+		],
+	},
 	"diving_gases": {
 		"diagram": preload("res://Scripts/DivingGasesDiagram.gd"),
 		"title": "Scuba diving gases",
@@ -150,6 +163,7 @@ const EQUIPMENT := {
 	},
 }
 const SOURCES := {
+	"counterdiffusion": "https://pubmed.ncbi.nlm.nih.gov/12562679/",
 	"diving_gases": "https://dan.org/alert-diver/article/breathing-gases/",
 	"cressi_rgbm": "https://www.cressiusa.com/easyUp/file/instructions/Cressi_michelRaffa_EN.pdf",
 	"altitude_dives": "https://dan.org/alert-diver/article/altitude-and-decompression-sickness/",

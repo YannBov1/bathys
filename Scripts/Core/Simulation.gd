@@ -94,6 +94,12 @@ static func run(site: BathysSite, plan: Dictionary, yield_tree: SceneTree = null
 		if kind == "switch":
 			var next_tank: Dictionary = tank_by_id(tanks, str(waypoint.get("tankId", "")))
 			var next_spec: Dictionary = next_tank["spec"] as Dictionary
+			var prior_spec: Dictionary = tank_by_id(tanks, tank_id)["spec"]
+			var icd: Dictionary = BathysCounterdiffusion.evaluate(prior_spec, next_spec, BathysPhysics.ambient_bar(env, depth))
+			if icd["burton_exceeded"]:
+				warn_once(warnings, "icd_burton_%d" % event_index, BathysCounterdiffusion.burton_label(icd) + " · " + BathysI18n.text("Guideline exceeded"), event_index)
+			if icd["bsac_exceeded"]:
+				warn_once(warnings, "icd_bsac_%d" % event_index, BathysCounterdiffusion.bsac_label(icd) + " · " + BathysI18n.text("Guideline exceeded"), event_index)
 			check_reserve(next_tank, surface, warnings, event_index)
 			tank_id = str(waypoint["tankId"])
 			legs.append({"name": waypoint.get("name", "Gas switch"), "kind": "switch", "distanceM": 0.0,

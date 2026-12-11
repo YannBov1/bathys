@@ -176,18 +176,21 @@ func extra_parameters(inputs: Dictionary, keys: Array) -> void:
 		if key == "thickness" and host.lesson == "snell": style = ["length", "Window thickness", "mm", "lesson-ruler"]
 		if not widgets.has(key): instrument(key, inputs[key], style[0], style[1], style[2])
 
-func picker(source: OptionButton, minimum_width: float = 144) -> void:
+func picker(source: OptionButton, minimum_width: float = 144, target: Control = null) -> void:
 	var copy := OptionButton.new()
 	copy.custom_minimum_size.x = minimum_width
 	copy.fit_to_longest_item = false
 	copy.clip_text = true
+	copy.allow_reselect = source.allow_reselect
+	copy.accessibility_name = source.accessibility_name
 	var short_names: Dictionary = {"Solve pressure · rigid volume": "Fixed volume", "Solve volume · fixed pressure": "Fixed pressure", "Real-gas throttle · h constant": "Real throttle", "Ideal-gas throttle · h constant": "Ideal throttle", "Ideal expansion with work · s constant": "Work expansion"}
 	for i: int in source.item_count:
 		var label: String = source.get_item_text(i)
 		copy.add_item(short_names.get(label, label))
+		copy.set_item_disabled(i, source.is_item_disabled(i))
 	copy.select(source.selected)
 	copy.item_selected.connect(func(index: int) -> void: source.select(index); source.item_selected.emit(index))
-	actions.add_child(copy)
+	(target if target != null else actions).add_child(copy)
 	mirrors.append([source, copy])
 
 func action(source: BaseButton, caption: String = "") -> void:
@@ -357,6 +360,11 @@ func sync() -> void:
 		diagram = risk["diagram"]
 		notes(owner, risk["notes"])
 		hint.text = host.RISK_LESSONS[key]["hint"]
+		if diagram is BathysCounterdiffusionDiagram:
+			var icd := diagram as BathysCounterdiffusionDiagram
+			picker(icd.preset_picker, 220, range_dock)
+			mixture(icd.oxygen[0], icd.helium[0], "icd_before", "Before switch")
+			mixture(icd.oxygen[1], icd.helium[1], "icd_after", "After switch")
 	elif key in host.equipment_views:
 		var equipment: Dictionary = host.equipment_views[key]
 		owner = equipment["owner"]
@@ -444,7 +452,7 @@ func sync() -> void:
 	for node: Control in [actions, instruments, outcome]:
 		if node.get_parent() != owner: node.reparent(owner)
 		owner.move_child(node, diagram.get_index() + 1 + [actions, instruments, outcome].find(node))
-	if diagram is BathysRegulatorDiagram or diagram is BathysSpgDiagram or diagram is BathysBcdInflatorDiagram or diagram is BathysRepeatDivesDiagram:
+	if key == "counterdiffusion" or diagram is BathysRegulatorDiagram or diagram is BathysSpgDiagram or diagram is BathysBcdInflatorDiagram or diagram is BathysRepeatDivesDiagram:
 		owner.move_child(instruments, diagram.get_index())
 	chart_button.tooltip_text = "Show linked chart"
 	if key == "snell" and host.snell_mask: chart_button.tooltip_text = "Show ray paths"
